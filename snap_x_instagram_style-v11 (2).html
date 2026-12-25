@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snap X — Instagram Style Social App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { snapBg: '#000000', snapCard: '#121215', snapBorder: '#27272a' },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top left, #1e1035 0%, #09090b 45%, #0c162d 100%);
+      color: #f4f4f5;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .snap-gradient-text {
+      background: linear-gradient(90deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .snap-gradient-bg {
+      background: linear-gradient(135deg, #a855f7 0%, #ec4899 55%, #3b82f6 100%);
+    }
+    .story-ring { background: linear-gradient(135deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5); padding: 2.5px; }
+    .story-ring-seen { background: #3f3f46; padding: 2px; }
+
+    .app-shell {
+      width: 100%;
+      height: 100dvh;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+      overflow: hidden;
+    }
+    @media (min-width: 640px) {
+      .app-shell {
+        width: 410px;
+        height: min(850px, 94dvh);
+        border-radius: 40px;
+        border: 8px solid #18181b;
+        box-shadow: 0 32px 95px -15px rgba(168, 85, 247, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      }
+    }
+
+    @keyframes heartBurst {
+      0% { transform: scale(0.3); opacity: 0; }
+      40% { transform: scale(1.25); opacity: 1; }
+      70% { transform: scale(0.95); opacity: 1; }
+      100% { transform: scale(1.1); opacity: 0; }
+    }
+    .heart-burst { animation: heartBurst 0.7s ease-out forwards; }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .slide-up { animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes storyFill { from { width: 0%; } to { width: 100%; } }
+    .story-progress-active { animation: storyFill 5s linear forwards; }
+
+    
+    .filter-none { filter: none; }
+    .filter-clarendon { filter: contrast(1.2) saturate(1.35); }
+    .filter-gingham { filter: brightness(1.05) hue-rotate(-10deg) sepia(0.12); }
+    .filter-moon { filter: grayscale(1) contrast(1.1) brightness(1.08); }
+    .filter-lark { filter: contrast(0.95) brightness(1.1) saturate(1.15); }
+    .filter-vintage { filter: sepia(0.45) contrast(1.05) brightness(0.95); }
+    .filter-dramatic { filter: contrast(1.4) brightness(0.9) saturate(0.85); }
+
+    .reel-text-shadow { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); }
+  </style>
+</head>
+<body class="h-[100dvh] w-full flex items-center justify-center sm:p-4">
+
+  <div class="app-shell" id="appShell">
+    <!-- Status Bar -->
+    <div class="hidden sm:flex items-center justify-between px-6 pt-2.5 pb-1 text-[11px] font-semibold text-zinc-200 bg-black z-30 select-none">
+      <span id="clockTime">12:27</span>
+      <div class="w-20 h-4 bg-zinc-900 rounded-full border border-zinc-800"></div>
+      <div class="flex items-center gap-1.5">
+        <i class="fa-solid fa-signal text-[10px]"></i>
+        <i class="fa-solid fa-wifi text-[10px]"></i>
+        <i class="fa-solid fa-battery-three-quarters text-[11px]"></i>
+      </div>
+    </div>
+
+    <!-- ================= AUTH SCREEN (LOGIN / SIGN UP / RESET) ================= -->
+    <div id="authScreen" class="absolute inset-0 z-[70] bg-gradient-to-b from-[#1a0d2e] via-black to-black flex flex-col justify-center px-5 py-6 overflow-y-auto no-scrollbar">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl snap-gradient-bg mx-auto mb-3 flex items-center justify-center shadow-lg shadow-purple-500/30">
+          <i class="fa-solid fa-bolt text-white text-2xl"></i>
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-tight snap-gradient-text">Snap X</h1>
+        <p class="text-xs text-zinc-400 mt-1">Reels • Stories (24h) • Search • Messages • Live</p>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="loginForm" onsubmit="handleLogin(event)" class="bg-zinc-950/95 border border-zinc-800 rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-bold text-white">Log In</h2>
+        <input id="loginIdentifier" type="text" required placeholder="Username, Email, or Phone" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <div class="relative">
+          <input id="loginPassword" type="password" required placeholder="Password" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+          <button type="button" onclick="togglePassword('loginPassword', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-xs">
+            <i class="fa-regular fa-eye"></i>
+          </button>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <label class="flex items-center gap-2 text-zinc-400 cursor-pointer">
+            <input id="rememberMeCheckbox" type="checkbox" checked class="accent-purple-500 rounded" />
+            Remember me
+          </label>
+          <button type="button" onclick="showAuthMode('forgot')" class="text-purple-400 font-semibold hover:text-purple-300">Forgot password?</button>
+        </div>
+        <p id="loginError" class="text-xs text-red-400 min-h-[16px]"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl snap-gradient-bg text-sm font-bold text-white shadow-lg shadow-purple-500/25">Log In</button>
+        <button type="button" onclick="quickDemoLogin()" class="w-full py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:bg-zinc-800">Quick Demo Login (@snapx_creator)</button>
+
+        <div id="savedAccountsWrap" class="pt-2 space-y-2 hidden">
+          <p class="text-[11px] text-zinc-500 font-medium">Saved accounts:</p>
+          <div id="savedAccountsList" class="space-y-1.5"></div>
+        </div>
+      </form>
+
+      <!-- SIGN UP FORM -->
+      <form id="signupForm" onsubmit="handleSignup(event)" class="hidden bg-zinc-950/95 border border-zinc-800 rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-bold text-white">Create Account</h2>
+        <input id="signupName" type="text" required placeholder="Full Name" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <input id="signupHandle" type="text" required placeholder="Username (e.g. suraj_x)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <input id="signupContact" type="text" required placeholder="Email or Phone Number" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <div class="relative">
+          <input id="signupPassword" type="password" required minlength="4" placeholder="Create Password (min 4 chars)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+          <button type="button" onclick="togglePassword('signupPassword', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-xs"><i class="fa-regular fa-eye"></i></button>
+        </div>
+        <input id="signupConfirm" type="password" required minlength="4" placeholder="Confirm Password" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <div id="signupOtpBox" class="hidden space-y-2 pt-1">
+          <div class="flex items-center justify-between text-[11px] text-emerald-400">
+            <span><i class="fa-solid fa-shield-halved mr-1"></i>Enter 6-digit OTP sent to your contact</span>
+            <button type="button" onclick="sendSignupOtp()" class="text-purple-400 font-semibold hover:text-purple-300">Resend OTP</button>
+          </div>
+          <input id="signupOtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full bg-zinc-900 border border-emerald-500/60 rounded-xl px-3.5 py-2.5 text-sm tracking-widest text-center text-white placeholder-zinc-500 outline-none focus:border-emerald-400" />
+        </div>
+        <p id="signupError" class="text-xs text-red-400 min-h-[16px]"></p>
+        <button id="signupSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl snap-gradient-bg text-sm font-bold text-white">Send OTP &amp; Verify</button>
+      </form>
+
+      <!-- FORGOT PASSWORD -->
+      <form id="forgotForm" onsubmit="handleResetPassword(event)" class="hidden bg-zinc-950/95 border border-zinc-800 rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-bold text-white">Reset Password</h2>
+        <input id="forgotIdentifier" type="text" required placeholder="Username, Email, or Phone" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <input id="forgotNewPassword" type="password" required minlength="4" placeholder="New Password (min 4 chars)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+        <p id="forgotMessage" class="text-xs min-h-[16px]"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl snap-gradient-bg text-sm font-bold text-white">Update Password</button>
+        <button type="button" onclick="showAuthMode('login')" class="w-full py-2 rounded-xl bg-zinc-900 text-xs font-semibold text-zinc-300">Back to Log In</button>
+      </form>
+
+      <div id="authSwitchFooter" class="text-center mt-4 text-xs text-zinc-400">
+        New to Snap X?
+        <button type="button" onclick="showAuthMode('signup')" class="text-purple-400 font-bold hover:text-purple-300 ml-1">Create new account</button>
+      </div>
+    </div>
+
+    <!-- ================= MAIN CONTENT ================= -->
+    <main class="flex-1 relative overflow-hidden">
+
+      <!-- TAB 1: HOME -->
+      <section id="tab-home" class="tab-view absolute inset-0 flex flex-col bg-black">
+        <header class="flex items-center justify-between px-4 py-2.5 border-b border-zinc-900 bg-black/95 backdrop-blur sticky top-0 z-20">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg snap-gradient-bg flex items-center justify-center">
+              <i class="fa-solid fa-bolt text-white text-xs"></i>
+            </div>
+            <h1 class="text-xl font-extrabold tracking-tight snap-gradient-text">Snap X</h1>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="openCreateSheet()" class="text-zinc-200 hover:text-white p-1" title="Create"><i class="fa-regular fa-square-plus text-xl"></i></button>
+            <button onclick="openNotifications()" class="relative text-zinc-200 hover:text-white p-1" title="Notifications">
+              <i class="fa-regular fa-heart text-xl"></i>
+              <span id="notifDot" class="absolute top-1 right-1 w-2 h-2 bg-pink-500 rounded-full ring-2 ring-black"></span>
+            </button>
+          </div>
+        </header>
+        <div class="flex-1 overflow-y-auto no-scrollbar pb-16">
+          <!-- 24h Stories Strip -->
+          <div class="px-3 py-3 border-b border-zinc-900 flex gap-3 overflow-x-auto no-scrollbar" id="storiesStrip"></div>
+          <!-- Feed -->
+          <div id="feedContainer" class="flex flex-col divide-y divide-zinc-900"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INSTAGRAM-STYLE REELS -->
+      <section id="tab-reels" class="tab-view absolute inset-0 hidden bg-black">
+        <!-- Top Overlay: +   Reels ⌄   Friends -->
+        <div class="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-3 pb-6 bg-gradient-to-b from-black/65 via-black/25 to-transparent pointer-events-none">
+          <button onclick="openCreateModal('reel')" class="pointer-events-auto text-white text-2xl leading-none p-1 reel-text-shadow" title="Upload Reel">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <div class="pointer-events-auto flex items-center gap-4 text-[17px] font-bold reel-text-shadow">
+            <button id="reelFilterAll" onclick="setReelFilter('all')" class="text-white flex items-center gap-1">
+              Reels <i class="fa-solid fa-chevron-down text-xs opacity-85"></i>
+            </button>
+            <button id="reelFilterFriends" onclick="setReelFilter('friends')" class="text-white/65 hover:text-white">
+              Friends
+            </button>
+          </div>
+          <div class="pointer-events-auto flex items-center gap-2.5">
+            <button onclick="toggleMute()" class="text-white/95 text-base p-1.5 reel-text-shadow" title="Mute / Unmute">
+              <i id="reelMuteIcon" class="fa-solid fa-volume-xmark"></i>
+            </button>
+            <button onclick="openReelOptionsSheet()" class="text-white/95 text-lg p-1.5 reel-text-shadow" title="Reel Options">
+              <i class="fa-solid fa-ellipsis-vertical"></i>
+            </button>
+          </div>
+        </div>
+        <!-- Scroll-snap vertical feed -->
+        <div id="reelsContainer" class="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"></div>
+      </section>
+
+      <!-- TAB 3: MESSAGES (DM) -->
+      <section id="tab-messages" class="tab-view absolute inset-0 hidden flex-col bg-black">
+        <div id="chatListView" class="flex flex-col h-full">
+          <header class="flex items-center justify-between px-4 py-3 border-b border-zinc-900">
+            <div class="flex items-center gap-2 min-w-0">
+              <h2 id="messagesHandleHeader" class="text-base font-bold truncate">@snapx_creator</h2>
+              <i class="fa-solid fa-chevron-down text-[10px] text-zinc-400"></i>
+            </div>
+            <button onclick="switchTab('search')" class="text-zinc-200 p-1" title="Find people"><i class="fa-solid fa-user-plus text-lg"></i></button>
+          </header>
+          <div class="px-4 py-2.5">
+            <div class="flex items-center gap-2 bg-zinc-900 rounded-xl px-3 py-2">
+              <i class="fa-solid fa-magnifying-glass text-zinc-500 text-sm"></i>
+              <input id="chatSearchInput" oninput="renderChatList()" type="text" placeholder="Search messages..." class="bg-transparent text-sm text-white placeholder-zinc-500 w-full outline-none" />
+            </div>
+          </div>
+          <div class="px-4 pb-3 flex gap-3 overflow-x-auto no-scrollbar border-b border-zinc-900" id="activeUsersStrip"></div>
+          <div id="conversationsContainer" class="flex-1 overflow-y-auto no-scrollbar pb-16"></div>
+        </div>
+
+        <div id="chatThreadView" class="hidden flex-col h-full bg-black">
+          <header class="flex items-center justify-between px-3 py-3 border-b border-zinc-900">
+            <div class="flex items-center gap-3">
+              <button onclick="closeChatThread()" class="p-2 -ml-1 text-zinc-300"><i class="fa-solid fa-arrow-left"></i></button>
+              <button onclick="openCreatorProfile(ui.activeChatHandle)" class="flex items-center gap-2.5 text-left">
+                <div id="threadAvatar" class="w-9 h-9 rounded-full overflow-hidden"></div>
+                <div>
+                  <h3 id="threadName" class="text-sm font-semibold leading-tight"></h3>
+                  <p id="threadStatus" class="text-[11px] text-emerald-400">Active now</p>
+                </div>
+              </button>
+            </div>
+          </header>
+          <div id="threadMessages" class="flex-1 overflow-y-auto no-scrollbar p-4 flex flex-col gap-2.5"></div>
+          <form onsubmit="sendChatMessage(event)" class="p-3 border-t border-zinc-900 bg-black flex items-center gap-2 mb-14">
+            <input id="chatMessageInput" type="text" placeholder="Message..." class="flex-1 bg-zinc-900 border border-zinc-800 rounded-full px-4 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:border-purple-500" />
+            <button type="submit" class="px-4 py-2 rounded-full snap-gradient-bg text-white text-xs font-semibold">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 4: SEARCH & EXPLORE (SEARCH OTHER USERS & VIDEOS) -->
+      <section id="tab-search" class="tab-view absolute inset-0 hidden flex-col bg-black">
+        <div class="px-3 pt-3 pb-2 border-b border-zinc-900 sticky top-0 bg-black z-20">
+          <div class="flex items-center gap-2 bg-zinc-900 rounded-xl px-3.5 py-2.5 border border-zinc-800">
+            <i class="fa-solid fa-magnifying-glass text-zinc-400 text-sm"></i>
+            <input id="globalSearchInput" oninput="renderSearch()" type="text" placeholder="Search users (@username) or reels..." class="bg-transparent text-sm text-white placeholder-zinc-500 w-full outline-none" />
+            <button onclick="document.getElementById('globalSearchInput').value=''; renderSearch();" class="text-zinc-500 hover:text-white text-xs"><i class="fa-solid fa-circle-xmark"></i></button>
+          </div>
+          <div class="flex gap-2 mt-2.5 text-xs font-semibold">
+            <button id="searchTabAccounts" onclick="setSearchTab('accounts')" class="px-3.5 py-1.5 rounded-full bg-white text-black">Accounts</button>
+            <button id="searchTabExplore" onclick="setSearchTab('explore')" class="px-3.5 py-1.5 rounded-full bg-zinc-900 text-zinc-300">Explore Reels &amp; Posts</button>
+          </div>
+        </div>
+        <div id="searchResultsContainer" class="flex-1 overflow-y-auto no-scrollbar pb-16 p-3"></div>
+      </section>
+
+      <!-- TAB 5: MY PROFILE -->
+      <section id="tab-profile" class="tab-view absolute inset-0 hidden flex-col bg-black">
+        <header class="flex items-center justify-between px-4 py-3 border-b border-zinc-900">
+          <div class="flex items-center gap-1.5">
+            <h2 class="text-base font-bold" id="profileHandleHeader">@snapx_creator</h2>
+            <i class="fa-solid fa-circle-check text-blue-500 text-xs"></i>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openCreateSheet()" class="text-zinc-200 p-1" title="Create"><i class="fa-regular fa-square-plus text-xl"></i></button>
+            <button onclick="logoutUser()" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-red-400">Logout</button>
+            <button onclick="openSettingsModal()" class="text-zinc-200 p-1" title="Settings"><i class="fa-solid fa-bars text-lg"></i></button>
+          </div>
+        </header>
+        <div class="flex-1 overflow-y-auto no-scrollbar pb-16">
+          <div class="px-4 pt-4 pb-3">
+            <div class="flex items-center gap-5">
+              <button type="button" onclick="openEditProfileModal()" class="story-ring rounded-full shrink-0 relative">
+                <div id="profileAvatar" class="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-extrabold text-white border-2 border-black overflow-hidden">SK</div>
+                <span class="absolute bottom-0 right-0 w-7 h-7 rounded-full snap-gradient-bg border-2 border-black flex items-center justify-center text-white text-xs"><i class="fa-solid fa-camera"></i></span>
+              </button>
+              <div class="flex-1 grid grid-cols-3 text-center gap-2">
+                <div><p id="profilePostsCount" class="text-base font-bold">0</p><p class="text-[11px] text-zinc-400">Posts</p></div>
+                <div><p id="profileFollowersCount" class="text-base font-bold">0</p><p class="text-[11px] text-zinc-400">Followers</p></div>
+                <div><p id="profileFollowingCount" class="text-base font-bold">0</p><p class="text-[11px] text-zinc-400">Following</p></div>
+              </div>
+            </div>
+            <div class="mt-3">
+              <h3 id="profileName" class="text-sm font-bold text-white"></h3>
+              <p class="text-[11px] text-purple-400 font-medium">Digital Creator • Snap X</p>
+              <p id="profileBio" class="text-xs text-zinc-300 mt-1 leading-relaxed"></p>
+            </div>
+            <div class="mt-3.5 flex gap-2">
+              <button onclick="openEditProfileModal()" class="flex-1 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold">Edit profile</button>
+              <button onclick="copyShareLink('https://snapx.app/' + state.user.handle.replace('@', ''))" class="flex-1 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold">Share profile</button>
+              <button onclick="openCreateModal('live')" class="px-3.5 py-2 rounded-xl snap-gradient-bg text-xs font-semibold text-white"><i class="fa-solid fa-tower-broadcast"></i></button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 border-y border-zinc-900 mt-2">
+            <button onclick="switchProfileTab('posts')" id="ptab-posts" class="py-2.5 text-center border-b-2 border-white text-white text-sm"><i class="fa-solid fa-table-cells"></i></button>
+            <button onclick="switchProfileTab('reels')" id="ptab-reels" class="py-2.5 text-center border-b-2 border-transparent text-zinc-500 text-sm"><i class="fa-solid fa-clapperboard"></i></button>
+            <button onclick="switchProfileTab('saved')" id="ptab-saved" class="py-2.5 text-center border-b-2 border-transparent text-zinc-500 text-sm"><i class="fa-solid fa-bookmark"></i></button>
+          </div>
+          <div id="profileGrid" class="grid grid-cols-3 gap-0.5 p-0.5"></div>
+        </div>
+      </section>
+
+      <!-- CREATOR PROFILE OVERLAY (CLICK ANY USER / SEARCH RESULT) -->
+      <section id="creatorProfileOverlay" class="hidden absolute inset-0 z-40 bg-black flex-col">
+        <header class="flex items-center justify-between px-4 py-3 border-b border-zinc-900">
+          <div class="flex items-center gap-3">
+            <button onclick="closeCreatorProfile()" class="text-white p-1"><i class="fa-solid fa-arrow-left text-lg"></i></button>
+            <h2 id="crHandleHeader" class="text-base font-bold">@user</h2>
+          </div>
+          <button onclick="copyShareLink('https://snapx.app/' + ui.activeCreatorHandle)" class="text-zinc-300 p-1"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+        </header>
+        <div class="flex-1 overflow-y-auto no-scrollbar pb-16">
+          <div class="px-4 pt-4 pb-3">
+            <div class="flex items-center gap-5">
+              <div class="story-ring rounded-full shrink-0">
+                <div id="crAvatar" class="w-20 h-20 rounded-full border-2 border-black overflow-hidden"></div>
+              </div>
+              <div class="flex-1 grid grid-cols-3 text-center gap-2">
+                <div><p id="crPostsCount" class="text-base font-bold">0</p><p class="text-[11px] text-zinc-400">Posts</p></div>
+                <div><p id="crFollowersCount" class="text-base font-bold">0</p><p class="text-[11px] text-zinc-400">Followers</p></div>
+                <div><p id="crFollowingCount" class="text-base font-bold">0</p><p class="text-[11px] text-zinc-400">Following</p></div>
+              </div>
+            </div>
+            <div class="mt-3">
+              <h3 id="crName" class="text-sm font-bold text-white"></h3>
+              <p id="crBio" class="text-xs text-zinc-300 mt-1 leading-relaxed"></p>
+            </div>
+            <div class="mt-3.5 flex gap-2">
+              <button id="crFollowBtn" onclick="toggleFollowHandle(ui.activeCreatorHandle)" class="flex-1 py-2 rounded-xl text-xs font-bold">Follow</button>
+              <button onclick="messageCreator()" class="flex-1 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-white">Message</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 border-y border-zinc-900 mt-2">
+            <button id="crtab-posts" onclick="switchCreatorTab('posts')" class="py-2.5 text-center border-b-2 border-white text-white text-sm"><i class="fa-solid fa-table-cells"></i></button>
+            <button id="crtab-reels" onclick="switchCreatorTab('reels')" class="py-2.5 text-center border-b-2 border-transparent text-zinc-500 text-sm"><i class="fa-solid fa-clapperboard"></i></button>
+          </div>
+          <div id="crGrid" class="grid grid-cols-3 gap-0.5 p-0.5"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= INSTAGRAM-STYLE BOTTOM NAVIGATION BAR ================= -->
+    <nav class="absolute bottom-0 inset-x-0 h-14 bg-black border-t border-zinc-900 flex items-center justify-around px-1 z-30">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex items-center justify-center w-12 h-12 text-white" aria-label="Home">
+        <i class="fa-solid fa-house text-[21px]"></i>
+      </button>
+      <button onclick="switchTab('reels')" id="nav-reels" class="nav-btn flex items-center justify-center w-12 h-12 text-zinc-500" aria-label="Reels">
+        <div class="px-3.5 py-1.5 rounded-full nav-pill flex items-center justify-center">
+          <i class="fa-solid fa-clapperboard text-[19px]"></i>
+        </div>
+      </button>
+      <button onclick="switchTab('messages')" id="nav-messages" class="nav-btn relative flex items-center justify-center w-12 h-12 text-zinc-500" aria-label="Messages">
+        <i class="fa-regular fa-paper-plane text-[20px]"></i>
+        <span id="dmBadgeNav" class="hidden absolute top-2 right-2 w-2 h-2 bg-pink-500 rounded-full"></span>
+      </button>
+      <button onclick="switchTab('search')" id="nav-search" class="nav-btn flex items-center justify-center w-12 h-12 text-zinc-500" aria-label="Search">
+        <i class="fa-solid fa-magnifying-glass text-[20px]"></i>
+      </button>
+      <button onclick="switchTab('profile')" id="nav-profile" class="nav-btn flex items-center justify-center w-12 h-12 text-zinc-500" aria-label="Profile">
+        <div id="navProfileRing" class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white ring-2 ring-transparent overflow-hidden">SK</div>
+      </button>
+    </nav>
+
+    <!-- ================= MODALS ================= -->
+    <div id="createSheetOverlay" class="hidden absolute inset-0 z-50 bg-black/75 items-end" onclick="closeCreateSheet(event)">
+      <div class="w-full bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-5 pb-7 slide-up" onclick="event.stopPropagation()">
+        <div class="w-10 h-1 bg-zinc-700 rounded-full mx-auto mb-4"></div>
+        <h3 class="text-base font-bold text-center mb-4">Create on <span class="snap-gradient-text">Snap X</span></h3>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="openCreateModal('post')" class="flex items-center gap-3 p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-left"><div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center"><i class="fa-regular fa-image"></i></div><div><p class="text-sm font-semibold">Post</p><p class="text-[11px] text-zinc-400">Photo/Video</p></div></button>
+          <button onclick="openCreateModal('reel')" class="flex items-center gap-3 p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-left"><div class="w-10 h-10 rounded-xl bg-pink-500/20 text-pink-400 flex items-center justify-center"><i class="fa-solid fa-clapperboard"></i></div><div><p class="text-sm font-semibold">Reel</p><p class="text-[11px] text-zinc-400">Short Video</p></div></button>
+          <button onclick="openCreateModal('story')" class="flex items-center gap-3 p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-left"><div class="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center"><i class="fa-solid fa-circle-plus"></i></div><div><p class="text-sm font-semibold">Story (24h)</p><p class="text-[11px] text-zinc-400">Auto-expires</p></div></button>
+          <button onclick="openCreateModal('live')" class="flex items-center gap-3 p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-left"><div class="w-10 h-10 rounded-xl bg-red-500/20 text-red-400 flex items-center justify-center"><i class="fa-solid fa-tower-broadcast"></i></div><div><p class="text-sm font-semibold">Live</p><p class="text-[11px] text-zinc-400">Go Live Now</p></div></button>
+        </div>
+        <button onclick="closeCreateSheet()" class="w-full mt-4 py-2.5 rounded-xl bg-zinc-900 text-zinc-400 text-sm">Cancel</button>
+      </div>
+    </div>
+
+    <div id="uploadModal" class="hidden absolute inset-0 z-50 bg-black flex-col slide-up">
+      <header class="flex items-center justify-between px-4 py-3 border-b border-zinc-900 shrink-0">
+        <button onclick="closeUploadModal()" class="text-zinc-300 text-sm">Cancel</button>
+        <h3 id="uploadModalTitle" class="text-sm font-bold">New Reel</h3>
+        <button onclick="publishUpload()" class="px-4 py-1.5 rounded-full snap-gradient-bg text-xs font-bold text-white">Share</button>
+      </header>
+      <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5">
+        <input id="uploadFileInput" type="file" accept="image/*,video/*" class="hidden" onchange="handleUploadFileSelect(event)" />
+        <label for="uploadFileInput" class="w-full py-2.5 px-4 rounded-xl bg-zinc-900 border border-dashed border-purple-500/60 flex items-center justify-center gap-2 text-xs font-semibold text-purple-300 cursor-pointer hover:bg-zinc-800/80">
+          <i class="fa-solid fa-cloud-arrow-up"></i> <span id="uploadFileLabel">Select Photo / Video from Device</span>
+        </label>
+
+        <!-- Preview Stage with Overlay Text -->
+        <div id="uploadPreviewBox" class="relative w-full h-64 rounded-2xl border border-zinc-800 bg-zinc-950 flex flex-col items-center justify-center overflow-hidden">
+          <p class="text-xs text-zinc-400">Select a photo or video</p>
+        </div>
+
+        <!-- Instagram-Style Editor Toolbar -->
+        <div class="flex items-center justify-between gap-2 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2 text-[11px] font-semibold">
+          <button type="button" onclick="toggleEditorPanel('filters')" id="edTab-filters" class="flex-1 py-1.5 rounded-xl bg-white text-black flex flex-col items-center gap-0.5"><i class="fa-solid fa-wand-magic-sparkles"></i>Filters</button>
+          <button type="button" onclick="toggleEditorPanel('trim')" id="edTab-trim" class="flex-1 py-1.5 rounded-xl text-zinc-300 flex flex-col items-center gap-0.5"><i class="fa-solid fa-scissors"></i>Trim</button>
+          <button type="button" onclick="toggleEditorPanel('text')" id="edTab-text" class="flex-1 py-1.5 rounded-xl text-zinc-300 flex flex-col items-center gap-0.5"><i class="fa-solid fa-font"></i>Text</button>
+          <button type="button" onclick="toggleEditorPanel('audio')" id="edTab-audio" class="flex-1 py-1.5 rounded-xl text-zinc-300 flex flex-col items-center gap-0.5"><i class="fa-solid fa-music"></i>Audio</button>
+        </div>
+
+        <!-- Panel 1: Filters & Adjustments -->
+        <div id="edPanel-filters" class="space-y-2.5 bg-zinc-950 border border-zinc-900 rounded-2xl p-3">
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="uploadFilterChips"></div>
+          <div class="grid grid-cols-2 gap-3 text-[11px] text-zinc-400">
+            <label class="flex flex-col gap-1">Brightness (<span id="edBrightVal">100</span>%)
+              <input id="edBright" type="range" min="60" max="150" value="100" oninput="applyUploadEditorStyles()" class="accent-purple-500" />
+            </label>
+            <label class="flex flex-col gap-1">Contrast (<span id="edContrastVal">100</span>%)
+              <input id="edContrast" type="range" min="60" max="160" value="100" oninput="applyUploadEditorStyles()" class="accent-purple-500" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Panel 2: Trim & Speed -->
+        <div id="edPanel-trim" class="hidden space-y-2.5 bg-zinc-950 border border-zinc-900 rounded-2xl p-3 text-[11px] text-zinc-300">
+          <div class="flex items-center justify-between">
+            <span>Speed</span>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="setUploadSpeed(0.5)" class="ed-speed px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800">0.5x</button>
+              <button type="button" onclick="setUploadSpeed(1)" class="ed-speed px-2.5 py-1 rounded-lg bg-white text-black font-bold">1x</button>
+              <button type="button" onclick="setUploadSpeed(1.5)" class="ed-speed px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800">1.5x</button>
+              <button type="button" onclick="setUploadSpeed(2)" class="ed-speed px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800">2x</button>
+            </div>
+          </div>
+          <label class="flex flex-col gap-1 text-zinc-400">Trim Start (<span id="edTrimStartVal">0</span>s)
+            <input id="edTrimStart" type="range" min="0" max="15" value="0" oninput="document.getElementById('edTrimStartVal').textContent=this.value" class="accent-pink-500" />
+          </label>
+          <p class="text-[10px] text-zinc-500">Speed &amp; filter automatically apply when shared on Snap X.</p>
+        </div>
+
+        <!-- Panel 3: Text Overlay -->
+        <div id="edPanel-text" class="hidden space-y-2 bg-zinc-950 border border-zinc-900 rounded-2xl p-3">
+          <input id="edOverlayTextInput" type="text" oninput="applyUploadEditorStyles()" placeholder="Add text on video/photo..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-purple-500" />
+        </div>
+
+        <!-- Panel 4: Audio Track -->
+        <div id="edPanel-audio" class="hidden space-y-2 bg-zinc-950 border border-zinc-900 rounded-2xl p-3">
+          <div id="uploadAudioField">
+            <input id="uploadAudioInput" type="text" placeholder="Audio track name (e.g. Trending Beat)" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-purple-500" />
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[10px]">
+            <button type="button" onclick="document.getElementById('uploadAudioInput').value='Original audio'" class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">Original audio</button>
+            <button type="button" onclick="document.getElementById('uploadAudioInput').value='Lo-Fi Chill Vibes'" class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">Lo-Fi Chill</button>
+            <button type="button" onclick="document.getElementById('uploadAudioInput').value='Trending Reel Beat'" class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">Trending Beat</button>
+          </div>
+        </div>
+
+        <textarea id="uploadCaptionInput" rows="2" placeholder="Write a caption... #snapx #reels" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-white outline-none focus:border-purple-500"></textarea>
+        <div class="flex items-center justify-between text-xs text-zinc-400 px-1">
+          <span><i class="fa-solid fa-location-dot mr-1.5"></i>Location</span>
+          <input id="uploadLocationInput" type="text" placeholder="Add location (optional)" class="bg-transparent text-right text-white outline-none w-44 text-xs" />
+        </div>
+      </div>
+    </div>
+
+    <div id="liveModal" class="hidden absolute inset-0 z-50 bg-black flex-col overflow-hidden">
+      <video id="liveCameraVideo" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover"></video>
+      <div id="liveFallbackBg" class="absolute inset-0 bg-gradient-to-br from-purple-950 via-zinc-950 to-blue-950 flex flex-col items-center justify-center">
+        <div id="liveCenterAvatar" class="w-24 h-24 rounded-full flex items-center justify-center text-3xl font-extrabold text-white overflow-hidden">SK</div>
+        <p id="liveHandleText" class="mt-3 text-sm font-semibold text-white"></p>
+        <p id="liveStatusText" class="text-xs text-zinc-300 mt-0.5">Camera ready</p>
+      </div>
+      <div class="relative z-10 flex items-center justify-between p-4">
+        <span id="liveBadge" class="hidden px-2.5 py-1 rounded-md bg-red-600 text-white text-[11px] font-bold">LIVE • <span id="liveViewerCount">0</span></span>
+        <button onclick="closeLiveModal()" class="ml-auto px-3 py-1.5 rounded-full bg-black/60 text-white text-xs font-semibold">End / Close</button>
+      </div>
+      <div class="relative z-10 mt-auto p-4 bg-gradient-to-t from-black/90 to-transparent">
+        <div id="liveChatFeed" class="max-h-36 overflow-y-auto space-y-1.5 mb-3"></div>
+        <div id="goLiveButtonWrap" class="flex justify-center pb-2">
+          <button onclick="startLiveStream()" class="px-8 py-3 rounded-full bg-gradient-to-r from-red-500 to-pink-600 text-white font-bold text-sm">Go Live</button>
+        </div>
+        <form id="liveChatForm" onsubmit="sendLiveComment(event)" class="hidden items-center gap-2">
+          <input id="liveCommentInput" type="text" placeholder="Say something live..." class="flex-1 bg-white/15 rounded-full px-4 py-2 text-xs text-white outline-none" />
+          <button type="submit" class="px-3.5 py-2 rounded-full snap-gradient-bg text-xs font-bold text-white">Send</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="storyViewerModal" class="hidden absolute inset-0 z-50 bg-black flex-col">
+      <div class="p-3 pt-4 relative z-20">
+        <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden"><div id="storyProgressBar" class="h-full bg-white rounded-full"></div></div>
+        <div class="flex items-center justify-between mt-3">
+          <div class="flex items-center gap-2.5">
+            <div id="storyViewerAvatar" class="w-8 h-8 rounded-full overflow-hidden"></div>
+            <div>
+              <p id="storyViewerUser" class="text-xs font-bold text-white"></p>
+              <p id="storyViewerExpiry" class="text-[10px] text-zinc-300"></p>
+            </div>
+          </div>
+          <button onclick="closeStoryViewer()" class="text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+      </div>
+      <div id="storyViewerBody" class="flex-1 m-3 mt-1 rounded-3xl flex flex-col items-center justify-center text-center overflow-hidden bg-zinc-950"></div>
+    </div>
+
+    <div id="commentsModal" class="hidden absolute inset-0 z-50 bg-black/75 items-end" onclick="closeCommentsModal(event)">
+      <div class="w-full h-[76%] bg-zinc-950 border-t border-zinc-800 rounded-t-3xl flex flex-col slide-up overflow-hidden" onclick="event.stopPropagation()">
+        <div class="pt-2.5 pb-2.5 border-b border-zinc-900 shrink-0">
+          <div class="w-10 h-1 bg-zinc-700 rounded-full mx-auto mb-2.5"></div>
+          <div class="relative flex items-center justify-center px-4">
+            <h3 class="text-sm font-bold text-white">Comments <span id="commentsCountBadge" class="text-zinc-400 font-medium ml-1"></span></h3>
+            <button onclick="closeCommentsModal()" class="absolute right-4 text-zinc-400 hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+        <div id="commentsList" class="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4"></div>
+        <div class="shrink-0 border-t border-zinc-900 bg-zinc-950">
+          <div class="flex items-center justify-between px-4 py-2 border-b border-zinc-900/80 text-lg">
+            <button type="button" onclick="insertCommentEmoji('❤️')" class="hover:scale-110 transition">❤️</button>
+            <button type="button" onclick="insertCommentEmoji('🙌')" class="hover:scale-110 transition">🙌</button>
+            <button type="button" onclick="insertCommentEmoji('🔥')" class="hover:scale-110 transition">🔥</button>
+            <button type="button" onclick="insertCommentEmoji('👏')" class="hover:scale-110 transition">👏</button>
+            <button type="button" onclick="insertCommentEmoji('😢')" class="hover:scale-110 transition">😢</button>
+            <button type="button" onclick="insertCommentEmoji('😍')" class="hover:scale-110 transition">😍</button>
+            <button type="button" onclick="insertCommentEmoji('😂')" class="hover:scale-110 transition">😂</button>
+          </div>
+          <div id="replyingToBar" class="hidden items-center justify-between px-4 py-1.5 bg-zinc-900/90 text-[11px] text-zinc-300">
+            <span>Replying to <strong id="replyingToUser" class="text-white"></strong></span>
+            <button type="button" onclick="clearReplyTarget()" class="text-zinc-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <form onsubmit="submitComment(event)" class="p-3 flex items-center gap-2.5">
+            <div id="commentMyAvatar" class="w-8 h-8 rounded-full shrink-0 overflow-hidden"></div>
+            <input id="commentInput" type="text" placeholder="Add a comment..." class="flex-1 bg-zinc-900 border border-zinc-800 rounded-full px-4 py-2 text-xs text-white outline-none focus:border-purple-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-full snap-gradient-bg text-xs font-bold text-white shrink-0">Post</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="notificationsModal" class="hidden absolute inset-0 z-50 bg-black/75 items-end" onclick="closeNotificationsModal(event)">
+      <div class="w-full max-h-[68%] bg-zinc-950 border-t border-zinc-800 rounded-t-3xl flex flex-col slide-up" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-zinc-900">
+          <h3 class="text-sm font-bold">Notifications</h3>
+          <button onclick="markNotificationsRead()" class="text-[11px] font-semibold text-purple-400">Mark all read</button>
+        </div>
+        <div id="notificationsList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      </div>
+    </div>
+
+    <div id="settingsModal" class="hidden absolute inset-0 z-50 bg-black/75 items-end" onclick="closeSettingsModal(event)">
+      <div class="w-full bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-5 pb-7 slide-up" onclick="event.stopPropagation()">
+        <div class="w-10 h-1 bg-zinc-700 rounded-full mx-auto mb-4"></div>
+        <h3 class="text-base font-bold text-center mb-4">Settings</h3>
+        <div class="space-y-2">
+          <button onclick="closeSettingsModal(); openEditProfileModal();" class="w-full flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-sm font-medium"><span><i class="fa-regular fa-user mr-2.5 text-purple-400"></i> Edit Profile &amp; Photo</span><i class="fa-solid fa-chevron-right text-zinc-500 text-xs"></i></button>
+          <button onclick="logoutUser()" class="w-full flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-sm font-semibold text-red-400"><span><i class="fa-solid fa-right-from-bracket mr-2.5"></i> Log Out</span><i class="fa-solid fa-chevron-right text-red-400/60 text-xs"></i></button>
+        </div>
+        <button onclick="closeSettingsModal()" class="w-full mt-4 py-2.5 rounded-xl bg-zinc-900 text-zinc-400 text-sm">Close</button>
+      </div>
+    </div>
+
+    <div id="editProfileModal" class="hidden absolute inset-0 z-50 bg-black/75 items-center justify-center p-4" onclick="closeEditProfileModal(event)">
+      <div class="w-full max-h-[90%] overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-3xl p-5" onclick="event.stopPropagation()">
+        <h3 class="text-base font-bold mb-4">Edit Profile</h3>
+        <div class="flex flex-col items-center mb-4">
+          <div class="story-ring rounded-full"><div id="editAvatarPreview" class="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-extrabold text-white border-2 border-zinc-950 overflow-hidden">SK</div></div>
+          <input id="profilePhotoInput" type="file" accept="image/*" class="hidden" onchange="handleProfilePhotoUpload(event)" />
+          <div class="flex gap-2 mt-3">
+            <label for="profilePhotoInput" class="px-3.5 py-1.5 rounded-full bg-zinc-900 border border-zinc-700 text-xs font-semibold text-purple-300 cursor-pointer">Upload Photo</label>
+            <button type="button" onclick="removeProfilePhoto()" class="px-3 py-1.5 rounded-full bg-zinc-900 text-xs text-zinc-400">Remove</button>
+          </div>
+          <div id="avatarPresetPicker" class="flex gap-2 mt-3"></div>
+        </div>
+        <div class="space-y-3">
+          <input id="editNameInput" type="text" placeholder="Name" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          <input id="editHandleInput" type="text" placeholder="@handle" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          <textarea id="editBioInput" rows="3" placeholder="Bio" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-sm text-white outline-none resize-none"></textarea>
+        </div>
+        <div class="flex gap-2 mt-4">
+          <button type="button" onclick="closeEditProfileModal()" class="flex-1 py-2.5 rounded-xl bg-zinc-900 text-xs font-semibold">Cancel</button>
+          <button type="button" onclick="saveProfileEdits()" class="flex-1 py-2.5 rounded-xl snap-gradient-bg text-xs font-bold text-white">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="editMediaModal" class="hidden absolute inset-0 z-[60] bg-black/80 items-center justify-center p-4" onclick="closeEditMediaModal(event)">
+      <div class="w-full max-h-[92%] overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-3xl p-5 space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <h3 id="editMediaTitle" class="text-base font-bold text-white">Manage Video / Post</h3>
+          <button type="button" onclick="closeEditMediaModal()" class="text-zinc-400 hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div id="editMediaPreviewBox" class="w-full h-48 rounded-2xl border border-zinc-800 bg-black overflow-hidden flex items-center justify-center"></div>
+
+        <input id="editMediaFileInput" type="file" accept="image/*,video/*" class="hidden" onchange="handleEditMediaFileChange(event)" />
+        <label for="editMediaFileInput" class="w-full py-2.5 px-4 rounded-xl bg-zinc-900 border border-dashed border-purple-500/70 flex items-center justify-center gap-2 text-xs font-semibold text-purple-300 cursor-pointer hover:bg-zinc-900/80">
+          <i class="fa-solid fa-rotate"></i> <span id="editMediaFileLabel">Change / Replace Video or Photo</span>
+        </label>
+
+        <div class="space-y-2.5">
+          <label class="block text-[11px] text-zinc-400 font-semibold">Caption</label>
+          <textarea id="editMediaCaptionInput" rows="3" placeholder="Update caption..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-sm text-white outline-none focus:border-purple-500"></textarea>
+
+          <div id="editMediaAudioWrap" class="hidden space-y-1.5">
+            <label class="block text-[11px] text-zinc-400 font-semibold">Audio Track</label>
+            <input id="editMediaAudioInput" type="text" placeholder="Audio track name" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-purple-500" />
+          </div>
+
+          <div id="editMediaLocationWrap" class="hidden space-y-1.5">
+            <label class="block text-[11px] text-zinc-400 font-semibold">Location</label>
+            <input id="editMediaLocationInput" type="text" placeholder="Location" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-purple-500" />
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="deleteCurrentEditMedia()" class="px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-bold hover:bg-red-500/25">
+            <i class="fa-regular fa-trash-can mr-1"></i> Delete
+          </button>
+          <button type="button" onclick="saveMediaEdits()" class="flex-1 py-2.5 rounded-xl snap-gradient-bg text-xs font-bold text-white">
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="postOptionsSheet" class="hidden absolute inset-0 z-[65] bg-black/75 items-end" onclick="closePostOptionsSheet(event)">
+      <div class="w-full bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-4 pb-6 slide-up space-y-2" onclick="event.stopPropagation()">
+        <div class="w-10 h-1 bg-zinc-700 rounded-full mx-auto mb-3"></div>
+        <div id="postOptionsList" class="space-y-1.5"></div>
+        <button type="button" onclick="closePostOptionsSheet()" class="w-full mt-2 py-2.5 rounded-xl bg-zinc-900 text-zinc-300 text-xs font-semibold">Cancel</button>
+      </div>
+    </div>
+    <div id="reelOptionsSheet" class="hidden absolute inset-0 z-[65] bg-black/75 items-end" onclick="closeReelOptionsSheet(event)">
+      <div class="w-full bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-4 pb-6 slide-up space-y-2" onclick="event.stopPropagation()">
+        <div class="w-10 h-1 bg-zinc-700 rounded-full mx-auto mb-3"></div>
+        <div id="reelOptionsList" class="space-y-1.5"></div>
+        <button type="button" onclick="closeReelOptionsSheet()" class="w-full mt-2 py-2.5 rounded-xl bg-zinc-900 text-zinc-300 text-xs font-semibold">Cancel</button>
+      </div>
+    </div>
+
+    <div id="mediaViewerModal" class="hidden absolute inset-0 z-[60] bg-black flex-col">
+      <header class="flex items-center justify-between px-4 py-3 border-b border-zinc-900 shrink-0">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="closeMediaViewer()" class="text-white p-1"><i class="fa-solid fa-arrow-left text-lg"></i></button>
+          <span id="mvHeaderTitle" class="text-sm font-bold text-white">Post</span>
+        </div>
+        <button type="button" id="mvThreeDotBtn" class="text-white p-1.5"><i class="fa-solid fa-ellipsis-vertical text-lg"></i></button>
+      </header>
+      <div id="mvBody" class="flex-1 flex flex-col justify-center bg-black overflow-hidden"></div>
+      <div id="mvFooter" class="p-4 border-t border-zinc-900 text-xs text-zinc-200 shrink-0"></div>
+    </div>
+
+    <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-14 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-full bg-zinc-900/95 border border-zinc-700 text-xs font-semibold text-white whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    const ACCOUNTS_KEY = 'snapx_ig_accounts_v1';
+    const SESSION_KEY = 'snapx_ig_session_v1';
+    const DATA_KEY = 'snapx_ig_data_v1';
+    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+
+    const AVATAR_PRESETS = [
+      'from-purple-600 via-pink-500 to-blue-500',
+      'from-orange-500 via-pink-500 to-purple-600',
+      'from-cyan-400 via-blue-500 to-indigo-600',
+      'from-emerald-400 via-teal-500 to-cyan-600',
+    ];
+
+    const SAMPLE_VIDEOS = [
+      'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+      'https://media.w3.org/2010/05/sintel/trailer_hd.mp4',
+      'https://www.w3schools.com/html/mov_bbb.mp4',
+    ];
+
+    function getDefaultAccounts() {
+      return [
+        { id: 'acc_demo', name: 'Suraj Kushwaha', handle: '@snapx_creator', contact: 'demo@snapx.app', password: '1234', bio: 'Building Snap X ⚡\nReels • Stories • Live', initials: 'SK', avatarUrl: null, avatarGrad: AVATAR_PRESETS[0], following: ['lakhichandra_raj', 'arjun_v'], followers: ['priya_k'] },
+        { id: 'acc_lakhi', name: 'Lakhichandra Raj', handle: '@lakhichandra_raj', contact: 'lakhi@snapx.app', password: '1234', bio: 'AI-generated profile • Daily Reels 🔥', initials: 'LR', avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Lakhi', avatarGrad: AVATAR_PRESETS[1], following: [], followers: ['snapx_creator'] },
+        { id: 'acc_arjun', name: 'Arjun Verma', handle: '@arjun_v', contact: 'arjun@snapx.app', password: '1234', bio: 'Travel & Vlogs 🎥', initials: 'AV', avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Arjun', avatarGrad: AVATAR_PRESETS[2], following: [], followers: ['snapx_creator'] },
+        { id: 'acc_priya', name: 'Priya Kumari', handle: '@priya_k', contact: 'priya@snapx.app', password: '1234', bio: 'Lifestyle & Music ✨', initials: 'PK', avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Priya', avatarGrad: AVATAR_PRESETS[3], following: ['snapx_creator'], followers: [] },
+      ];
+    }
+
+    function getDefaultData() {
+      const now = Date.now();
+      return {
+        stories: [
+          { id: 's1', handle: 'lakhichandra_raj', mediaUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600', mediaType: 'image/jpeg', text: 'New reel out now! 🔥', createdAt: now - 2 * 3600 * 1000, seenBy: [] },
+          { id: 's2', handle: 'arjun_v', mediaUrl: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600', mediaType: 'image/jpeg', text: 'Night ride vibes 🌙', createdAt: now - 5 * 3600 * 1000, seenBy: [] },
+          { id: 's3', handle: 'priya_k', mediaUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600', mediaType: 'image/jpeg', text: 'Evening concert ✨', createdAt: now - 25 * 3600 * 1000, seenBy: [] }, // Will auto-expire (25h old)
+        ],
+        posts: [
+          { id: 'p1', handle: 'priya_k', location: 'Ranchi, India', mediaUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800', mediaType: 'image/jpeg', caption: 'Weekend vibes on Snap X ✨', likes: ['snapx_creator'], savedBy: [], comments: [{ user: 'arjun_v', text: 'Awesome shot! 🔥' }], createdAt: now - 3600000 },
+          { id: 'p2', handle: 'arjun_v', location: 'Jamshedpur, India', mediaUrl: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800', mediaType: 'image/jpeg', caption: 'Under the stars 🌌', likes: [], savedBy: [], comments: [], createdAt: now - 7200000 },
+        ],
+        reels: [
+          { id: 'r1', handle: 'lakhichandra_raj', subtitle: 'AI-generated profile', videoUrl: SAMPLE_VIDEOS[0], caption: "Tail's wala sadk 🤯 ...", audio: 'Original audio • lakhichandra_raj', likes: ['snapx_creator'], reposts: 3269, shares: 49900, savedBy: [], comments: [{ user: 'priya_k', text: 'Super cool!' }] },
+          { id: 'r2', handle: 'arjun_v', subtitle: 'Travel Reel', videoUrl: SAMPLE_VIDEOS[1], caption: 'Cinematic mood on Snap X 🎬🔥', audio: 'Cinema Vibe • arjun_v', likes: [], reposts: 1120, shares: 8400, savedBy: [], comments: [] },
+          { id: 'r3', handle: 'priya_k', subtitle: 'Suggested for you', videoUrl: SAMPLE_VIDEOS[2], caption: 'Morning nature clips 🌸✨', audio: 'Fresh Beats • priya_k', likes: [], reposts: 430, shares: 2100, savedBy: [], comments: [] },
+        ],
+        chats: {
+          'lakhichandra_raj': [{ from: 'lakhichandra_raj', text: 'Bhai new reel kaisi lagi? 🔥', time: '12:20' }],
+          'arjun_v': [{ from: 'arjun_v', text: 'Snap X ka Reels page bilkul Instagram jaisa lag raha hai!', time: '11:45' }],
+        },
+        notifications: [
+          { id: 'n1', user: 'priya_k', text: 'liked your post.', time: '2m ago', read: false },
+          { id: 'n2', user: 'arjun_v', text: 'started following you.', time: '15m ago', read: false },
+        ],
+      };
+    }
+
+    let accounts = (() => { try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || getDefaultAccounts(); } catch { return getDefaultAccounts(); } })();
+    let data = (() => { try { return JSON.parse(localStorage.getItem(DATA_KEY)) || getDefaultData(); } catch { return getDefaultData(); } })();
+    let currentUserId = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || null;
+
+    const ui = {
+      activeTab: 'home', reelFilter: 'all', searchTab: 'accounts',
+      profileTab: 'posts', creatorTab: 'posts', activeCreatorHandle: null,
+      activeChatHandle: null, activeCommentTarget: null, uploadMode: 'post',
+      uploadUrl: null, uploadType: null, isMuted: true,
+      liveStream: null, liveInterval: null, storyTimer: null, toastTimer: null,
+      pendingAvatarUrl: null, pendingAvatarGrad: AVATAR_PRESETS[0],
+      reelObserver: null,
+    };
+
+    function saveAccounts() { try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch {} }
+    function saveData() { try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); } catch {} }
+    function me() { return accounts.find(a => a.id === currentUserId) || null; }
+    function myHandleNoAt() { return me()?.handle.replace('@', '') || ''; }
+    function getAccountByHandle(h) {
+      const clean = String(h || '').replace('@', '').toLowerCase();
+      return accounts.find(a => a.handle.replace('@', '').toLowerCase() === clean) || { name: clean, handle: '@' + clean, bio: '', initials: clean.slice(0, 2).toUpperCase(), avatarUrl: null, avatarGrad: AVATAR_PRESETS[0], followers: [], following: [] };
+    }
+    function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function fmt(n) { return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n); }
+    function avatarHtml(url, init) { return url ? `<img src="${url}" class="w-full h-full object-cover"/>` : escapeHtml(init); }
+    function applyAvatar(el, cls, url, grad, init) {
+      if (!el) return;
+      el.className = `${cls} bg-gradient-to-br ${grad} flex items-center justify-center font-bold text-white overflow-hidden`;
+      el.innerHTML = avatarHtml(url, init);
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+      clearTimeout(ui.toastTimer);
+      ui.toastTimer = setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 2200);
+    }
+    function copyShareLink(txt) {
+      try { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } catch {}
+      showToast('Link copied!');
+    }
+
+    // 24-HOUR STORY CLEANUP
+    function pruneExpiredStories() {
+      const now = Date.now();
+      const before = data.stories.length;
+      data.stories = data.stories.filter(s => (now - (s.createdAt || now)) < TWENTY_FOUR_HOURS);
+      if (data.stories.length !== before) saveData();
+    }
+    function storyTimeLeft(createdAt) {
+      const remMs = Math.max(0, TWENTY_FOUR_HOURS - (Date.now() - createdAt));
+      const hrs = Math.floor(remMs / 3600000);
+      const mins = Math.floor((remMs % 3600000) / 60000);
+      return hrs > 0 ? `Expires in ${hrs}h ${mins}m` : `Expires in ${mins}m`;
+    }
+
+    // VIDEO AUTO-PLAY & AUTO-PAUSE ENGINE
+    function pauseAllVideos() {
+      document.querySelectorAll('video').forEach(v => {
+        if (v.id !== 'liveCameraVideo') v.pause();
+      });
+    }
+    function syncReelPlayback() {
+      const creatorOpen = !document.getElementById('creatorProfileOverlay').classList.contains('hidden');
+      const anyModalOpen = ['createSheetOverlay', 'uploadModal', 'liveModal', 'storyViewerModal', 'notificationsModal', 'settingsModal', 'editProfileModal']
+        .some(id => !document.getElementById(id).classList.contains('hidden'));
+      const authOpen = !document.getElementById('authScreen').classList.contains('hidden');
+
+      if (authOpen || ui.activeTab !== 'reels' || creatorOpen || anyModalOpen) {
+        pauseAllVideos();
+        return;
+      }
+      const box = document.getElementById('reelsContainer').getBoundingClientRect();
+      let activeReelId = null;
+      document.querySelectorAll('#reelsContainer .reel-item').forEach(item => {
+        const v = item.querySelector('video');
+        if (!v) return;
+        v.muted = ui.isMuted;
+        const r = item.getBoundingClientRect();
+        const visibleHeight = Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top);
+        if (visibleHeight > r.height * 0.6) {
+          activeReelId = item.dataset.reelId || null;
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+          v.currentTime = 0;
+        }
+      });
+      ui.activeReelId = activeReelId;
+    }
+
+    // AUTH
+    function togglePassword(id, btn) {
+      const inp = document.getElementById(id);
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      btn.innerHTML = `<i class="fa-regular ${isPw ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+    }
+    function showAuthMode(mode) {
+      document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('signupForm').classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('forgotForm').classList.toggle('hidden', mode !== 'forgot');
+      document.getElementById('authSwitchFooter').innerHTML = mode === 'signup'
+        ? `Already have an account? <button type="button" onclick="showAuthMode('login')" class="text-purple-400 font-bold ml-1">Log in</button>`
+        : `New to Snap X? <button type="button" onclick="showAuthMode('signup')" class="text-purple-400 font-bold ml-1">Create new account</button>`;
+      renderSavedAccounts();
+    }
+    function renderSavedAccounts() {
+      const wrap = document.getElementById('savedAccountsWrap');
+      const list = document.getElementById('savedAccountsList');
+      wrap.classList.toggle('hidden', accounts.length === 0);
+      list.innerHTML = accounts.slice(0, 3).map(a => `
+        <button type="button" onclick="loginWithId('${a.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-gradient-to-br ${a.avatarGrad} flex items-center justify-center text-[10px] font-bold overflow-hidden">${avatarHtml(a.avatarUrl, a.initials)}</div>
+            <div class="min-w-0"><p class="text-xs font-semibold truncate">${escapeHtml(a.name)}</p><p class="text-[10px] text-zinc-400 truncate">${escapeHtml(a.handle)}</p></div>
+          </div>
+          <span class="text-[11px] text-purple-400 font-semibold">Login</span>
+        </button>`).join('');
+    }
+    function completeLogin(acc, remember = true) {
+      currentUserId = acc.id;
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      if (remember) localStorage.setItem(SESSION_KEY, acc.id);
+      else sessionStorage.setItem(SESSION_KEY, acc.id);
+      document.getElementById('authScreen').classList.add('hidden');
+      pruneExpiredStories();
+      renderAll();
+      syncReelPlayback();
+      showToast(`Welcome, ${acc.name}!`);
+    }
+    function loginWithId(id) { const a = accounts.find(x => x.id === id); if (a) completeLogin(a, true); }
+    function quickDemoLogin() { completeLogin(accounts.find(a => a.id === 'acc_demo') || accounts[0], true); }
+    function handleLogin(e) {
+      e.preventDefault();
+      const id = document.getElementById('loginIdentifier').value.trim().toLowerCase();
+      const pw = document.getElementById('loginPassword').value;
+      const a = accounts.find(x => (x.handle.toLowerCase() === id || x.handle.replace('@', '').toLowerCase() === id || x.contact.toLowerCase() === id) && x.password === pw);
+      if (!a) { document.getElementById('loginError').textContent = 'Invalid username/email/phone or password.'; return; }
+      completeLogin(a, document.getElementById('rememberMeCheckbox').checked);
+    }
+    let pendingSignupOtp = null;
+    function sendSignupOtp() {
+      const contact = document.getElementById('signupContact').value.trim();
+      if (!contact) { document.getElementById('signupError').textContent = 'Please enter email or phone number.'; return; }
+      pendingSignupOtp = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById('signupOtpBox').classList.remove('hidden');
+      document.getElementById('signupSubmitBtn').textContent = 'Verify OTP & Create Account';
+      document.getElementById('signupError').className = 'text-xs text-emerald-400 min-h-[16px]';
+      document.getElementById('signupError').textContent = `Demo OTP sent to ${contact}: ${pendingSignupOtp}`;
+      showToast(`OTP: ${pendingSignupOtp}`);
+      document.getElementById('signupOtpInput').focus();
+    }
+    function handleSignup(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('signupError');
+      errEl.className = 'text-xs text-red-400 min-h-[16px]';
+      const name = document.getElementById('signupName').value.trim();
+      const raw = document.getElementById('signupHandle').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+      const contact = document.getElementById('signupContact').value.trim().toLowerCase();
+      const pw = document.getElementById('signupPassword').value;
+      const cf = document.getElementById('signupConfirm').value;
+      if (!raw || pw !== cf) { errEl.textContent = !raw ? 'Enter valid username.' : 'Passwords do not match.'; return; }
+      const handle = '@' + raw;
+      if (accounts.some(a => a.handle.toLowerCase() === handle || a.contact.toLowerCase() === contact)) {
+        errEl.textContent = 'Account already exists.'; return;
+      }
+      if (!pendingSignupOtp) {
+        sendSignupOtp();
+        return;
+      }
+      const enteredOtp = document.getElementById('signupOtpInput').value.trim();
+      if (!enteredOtp || enteredOtp !== pendingSignupOtp) {
+        errEl.textContent = 'Invalid OTP! Account cannot be created without correct OTP.';
+        return;
+      }
+      pendingSignupOtp = null;
+      document.getElementById('signupOtpBox').classList.add('hidden');
+      document.getElementById('signupOtpInput').value = '';
+      document.getElementById('signupSubmitBtn').textContent = 'Send OTP & Verify';
+      const initials = name.split(/\s+/).filter(Boolean).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+      const acc = { id: 'acc_' + Date.now(), name, handle, contact, password: pw, bio: 'New on Snap X ⚡', initials, avatarUrl: null, avatarGrad: AVATAR_PRESETS[accounts.length % AVATAR_PRESETS.length], following: [], followers: [] };
+      accounts.unshift(acc);
+      saveAccounts();
+      completeLogin(acc, true);
+    }
+    function handleResetPassword(e) {
+      e.preventDefault();
+      const id = document.getElementById('forgotIdentifier').value.trim().toLowerCase();
+      const np = document.getElementById('forgotNewPassword').value;
+      const a = accounts.find(x => x.handle.toLowerCase() === id || x.handle.replace('@', '').toLowerCase() === id || x.contact.toLowerCase() === id);
+      const m = document.getElementById('forgotMessage');
+      if (!a) { m.className = 'text-xs text-red-400'; m.textContent = 'Account not found.'; return; }
+      a.password = np; saveAccounts();
+      m.className = 'text-xs text-emerald-400'; m.textContent = 'Password updated!';
+    }
+    function logoutUser() {
+      pauseAllVideos();
+      closeLiveModal();
+      closeSettingsModal();
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      currentUserId = null;
+      showAuthMode('login');
+      document.getElementById('authScreen').classList.remove('hidden');
+      showToast('Logged out');
+    }
+
+    // NAVIGATION
+    function switchTab(tab) {
+      ui.activeTab = tab;
+      closeCreatorProfile();
+      document.querySelectorAll('.tab-view').forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
+      const target = document.getElementById(`tab-${tab}`);
+      target.classList.remove('hidden');
+      if (tab !== 'reels') target.classList.add('flex');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('text-white');
+        b.classList.add('text-zinc-500');
+        const pill = b.querySelector('.nav-pill');
+        if (pill) pill.classList.remove('bg-zinc-900');
+      });
+      const btn = document.getElementById(`nav-${tab}`);
+      if (btn) {
+        btn.classList.remove('text-zinc-500');
+        btn.classList.add('text-white');
+        const pill = btn.querySelector('.nav-pill');
+        if (pill) pill.classList.add('bg-zinc-900');
+      }
+
+      if (tab === 'home') { pruneExpiredStories(); renderStories(); renderFeed(); }
+      if (tab === 'reels') renderReels();
+      if (tab === 'messages') renderChatList();
+      if (tab === 'search') renderSearch();
+      if (tab === 'profile') renderProfile();
+
+      syncReelPlayback();
+    }
+
+    // STORIES (24H)
+    function renderStories() {
+      pruneExpiredStories();
+      const user = me(); if (!user) return;
+      const myNoAt = myHandleNoAt();
+      const selfTile = `
+        <button onclick="openCreateModal('story')" class="flex flex-col items-center gap-1.5 shrink-0 w-[68px]">
+          <div class="relative">
+            <div class="w-15 h-15 w-[60px] h-[60px] rounded-full bg-gradient-to-br ${user.avatarGrad} flex items-center justify-center font-bold text-sm overflow-hidden border border-zinc-800">${avatarHtml(user.avatarUrl, user.initials)}</div>
+            <span class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-blue-500 border-2 border-black flex items-center justify-center text-[10px] text-white"><i class="fa-solid fa-plus"></i></span>
+          </div>
+          <span class="text-[11px] text-zinc-300 truncate w-full text-center">Your story</span>
+        </button>`;
+      const otherTiles = data.stories.map(s => {
+        const acc = getAccountByHandle(s.handle);
+        const seen = (s.seenBy || []).includes(myNoAt);
+        return `
+          <button onclick="openStory('${s.id}')" class="flex flex-col items-center gap-1.5 shrink-0 w-[68px]">
+            <div class="${seen ? 'story-ring-seen' : 'story-ring'} rounded-full">
+              <div class="w-[56px] h-[56px] rounded-full bg-gradient-to-br ${acc.avatarGrad} border-2 border-black flex items-center justify-center font-bold text-xs overflow-hidden">${avatarHtml(acc.avatarUrl, acc.initials)}</div>
+            </div>
+            <span class="text-[11px] text-zinc-300 truncate w-full text-center">${escapeHtml(s.handle)}</span>
+          </button>`;
+      }).join('');
+      document.getElementById('storiesStrip').innerHTML = selfTile + otherTiles;
+    }
+    function openStory(id) {
+      pruneExpiredStories();
+      const s = data.stories.find(x => x.id === id);
+      if (!s) { showToast('Story expired (24h limit)'); renderStories(); return; }
+      pauseAllVideos();
+      s.seenBy = Array.from(new Set([...(s.seenBy || []), myHandleNoAt()]));
+      saveData(); renderStories();
+      const acc = getAccountByHandle(s.handle);
+      applyAvatar(document.getElementById('storyViewerAvatar'), 'w-8 h-8 rounded-full text-xs', acc.avatarUrl, acc.avatarGrad, acc.initials);
+      document.getElementById('storyViewerUser').textContent = '@' + s.handle;
+      document.getElementById('storyViewerExpiry').textContent = storyTimeLeft(s.createdAt);
+      const body = document.getElementById('storyViewerBody');
+      body.innerHTML = s.mediaType?.startsWith('video/')
+        ? `<video src="${s.mediaUrl}" autoplay playsinline loop class="w-full h-full object-cover"></video>`
+        : `<img src="${s.mediaUrl}" class="w-full h-full object-cover"/><div class="absolute bottom-8 inset-x-6 bg-black/55 backdrop-blur rounded-2xl p-3 text-sm font-bold text-white">${escapeHtml(s.text || '')}</div>`;
+      const m = document.getElementById('storyViewerModal'); m.classList.remove('hidden'); m.classList.add('flex');
+      const bar = document.getElementById('storyProgressBar'); bar.classList.remove('story-progress-active'); void bar.offsetWidth; bar.classList.add('story-progress-active');
+      clearTimeout(ui.storyTimer); ui.storyTimer = setTimeout(closeStoryViewer, 5000);
+    }
+    function closeStoryViewer() { clearTimeout(ui.storyTimer); const m = document.getElementById('storyViewerModal'); m.classList.add('hidden'); m.classList.remove('flex'); syncReelPlayback(); }
+
+    // HOME FEED
+    function renderFeed() {
+      const myNoAt = myHandleNoAt();
+      document.getElementById('feedContainer').innerHTML = data.posts.map(p => {
+        const acc = getAccountByHandle(p.handle);
+        const liked = (p.likes || []).includes(myNoAt);
+        const saved = (p.savedBy || []).includes(myNoAt);
+        return `<article class="py-3 bg-black">
+          <div class="flex items-center justify-between px-3.5 pb-2.5">
+            <button onclick="openCreatorProfile('${p.handle}')" class="flex items-center gap-2.5 text-left">
+              <div class="story-ring rounded-full"><div class="w-8 h-8 rounded-full bg-gradient-to-br ${acc.avatarGrad} border border-black flex items-center justify-center text-[11px] font-bold overflow-hidden">${avatarHtml(acc.avatarUrl, acc.initials)}</div></div>
+              <div><p class="text-xs font-bold text-white">${escapeHtml(p.handle)}</p><p class="text-[10px] text-zinc-400">${escapeHtml(p.location || 'Snap X')}</p></div>
+            </button>
+            <div class="flex items-center gap-1">
+              ${p.handle === myNoAt ? `<button onclick="openEditMediaModal('post', '${p.id}')" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-purple-300 hover:text-white"><i class="fa-solid fa-pen mr-1"></i>Edit</button>` : ''}
+              <button onclick="openPostOptionsSheet('${p.id}')" class="text-zinc-400 hover:text-white p-1.5" title="Options"><i class="fa-solid fa-ellipsis"></i></button>
+            </div>
+          </div>
+          <div ondblclick="togglePostLike('${p.id}', true)" class="relative w-full aspect-square bg-zinc-950 overflow-hidden cursor-pointer">
+            ${p.mediaType?.startsWith('video/') ? `<video src="${p.mediaUrl}" controls playsinline class="w-full h-full object-cover"></video>` : `<img src="${p.mediaUrl}" class="w-full h-full object-cover"/>`}
+            <div id="heart-burst-${p.id}" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none"><i class="fa-solid fa-heart text-7xl text-white"></i></div>
+          </div>
+          <div class="flex items-center justify-between px-3.5 pt-3">
+            <div class="flex items-center gap-4">
+              <button id="post-like-btn-${p.id}" onclick="togglePostLike('${p.id}')" class="flex items-center gap-1.5 text-xl ${liked ? 'text-pink-500' : 'text-zinc-200'}">
+                <i class="${liked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                <span class="text-xs font-semibold text-zinc-300">${fmt((p.likes || []).length)}</span>
+              </button>
+              <button onclick="openComments('post', '${p.id}')" class="flex items-center gap-1.5 text-xl text-zinc-200">
+                <i class="fa-regular fa-comment"></i>
+                <span class="text-xs font-semibold text-zinc-300">${(p.comments || []).length}</span>
+              </button>
+              <button onclick="copyShareLink('https://snapx.app/p/${p.id}')" class="flex items-center gap-1.5 text-xl text-zinc-200">
+                <i class="fa-regular fa-paper-plane"></i>
+              </button>
+            </div>
+            <button id="post-save-btn-${p.id}" onclick="event.stopPropagation();toggleSave('post', '${p.id}')" class="flex items-center gap-1 text-xl ${saved ? 'text-white' : 'text-zinc-200'}" title="${saved ? 'Saved' : 'Save'}">
+              <i class="${saved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i>
+              <span class="text-[11px] font-semibold text-zinc-400">${saved ? 'Saved' : 'Save'}</span>
+            </button>
+          </div>
+          <div class="px-3.5 pt-2 text-xs">
+            <p id="post-likes-text-${p.id}" class="font-bold text-white">${(p.likes || []).length} likes</p>
+            <p class="text-zinc-200 mt-1"><button onclick="openCreatorProfile('${p.handle}')" class="font-bold mr-1">${escapeHtml(p.handle)}</button>${escapeHtml(p.caption)}</p>
+          </div>
+        </article>`;
+      }).join('');
+    }
+    function togglePostLike(id, dbl = false) {
+      const p = data.posts.find(x => x.id === id); if (!p) return;
+      const myNoAt = myHandleNoAt();
+      p.likes = p.likes || [];
+      const i = p.likes.indexOf(myNoAt);
+      if (dbl) { if (i === -1) p.likes.push(myNoAt); }
+      else { if (i > -1) p.likes.splice(i, 1); else p.likes.push(myNoAt); }
+      saveData();
+      const liked = p.likes.includes(myNoAt);
+      const btn = document.getElementById(`post-like-btn-${id}`);
+      if (btn) {
+        btn.className = `flex items-center gap-1.5 text-xl ${liked ? 'text-pink-500' : 'text-zinc-200'}`;
+        btn.innerHTML = `<i class="${liked ? 'fa-solid' : 'fa-regular'} fa-heart"></i><span class="text-xs font-semibold text-zinc-300">${fmt(p.likes.length)}</span>`;
+      }
+      const txt = document.getElementById(`post-likes-text-${id}`);
+      if (txt) txt.textContent = `${p.likes.length} likes`;
+      if (dbl) {
+        const b = document.getElementById(`heart-burst-${id}`);
+        if (b) { b.classList.remove('hidden', 'heart-burst'); void b.offsetWidth; b.classList.add('heart-burst'); }
+      }
+    }
+
+    // INSTAGRAM-STYLE REELS (SCROLL AUTO-PLAY + TAB AUTO-STOP)
+    function setReelFilter(f) {
+      ui.reelFilter = f;
+      document.getElementById('reelFilterAll').className = f === 'all' ? 'text-white flex items-center gap-1' : 'text-white/60 flex items-center gap-1';
+      document.getElementById('reelFilterFriends').className = f === 'friends' ? 'text-white' : 'text-white/60';
+      renderReels();
+      syncReelPlayback();
+    }
+    function renderReels() {
+      const user = me(); if (!user) return;
+      const myNoAt = myHandleNoAt();
+      const list = ui.reelFilter === 'friends'
+        ? data.reels.filter(r => (user.following || []).includes(r.handle) || r.handle === myNoAt)
+        : data.reels;
+
+      const container = document.getElementById('reelsContainer');
+      if (!list.length) {
+        container.innerHTML = `<div class="h-full flex items-center justify-center text-sm text-zinc-400 px-6 text-center">No reels from friends yet. Search and follow creators!</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(r => {
+        const acc = getAccountByHandle(r.handle);
+        const liked = (r.likes || []).includes(myNoAt);
+        const saved = (r.savedBy || []).includes(myNoAt);
+        const isFollowing = (user.following || []).includes(r.handle);
+        const isSelf = r.handle === myNoAt;
+        return `<div data-reel-id="${r.id}" class="reel-item relative w-full h-full snap-start shrink-0 overflow-hidden bg-black flex flex-col justify-end">
+          <video src="${r.videoUrl}" loop playsinline ${ui.isMuted ? 'muted' : ''} onclick="this.paused ? this.play() : this.pause()" class="absolute inset-0 w-full h-full object-cover"></video>
+          <div class="absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none"></div>
+
+          <!-- Instagram-Style Right Action Stack (anchored cleanly above 56px bottom nav) -->
+          <div class="absolute right-2.5 bottom-[64px] z-20 flex flex-col items-center gap-2.5 text-white reel-text-shadow">
+            <button id="reel-like-btn-${r.id}" onclick="toggleReelLike('${r.id}')" class="flex flex-col items-center gap-0.5 leading-none">
+              <i class="${liked ? 'fa-solid text-pink-500' : 'fa-regular'} fa-heart text-[24px]"></i>
+              <span class="text-[11px] font-semibold">${fmt((r.likes || []).length)}</span>
+            </button>
+            <button onclick="event.stopPropagation();openComments('reel', '${r.id}')" class="flex flex-col items-center gap-0.5 leading-none">
+              <i class="fa-regular fa-comment text-[23px]"></i>
+              <span id="reel-comment-count-${r.id}" class="text-[11px] font-semibold">${(r.comments || []).length}</span>
+            </button>
+            <button id="reel-repost-btn-${r.id}" onclick="repostReel('${r.id}')" class="flex flex-col items-center gap-0.5 leading-none">
+              <i class="fa-solid fa-repeat text-[20px]"></i>
+              <span class="text-[10px] font-semibold">${fmt(r.reposts || 0)}</span>
+            </button>
+            <button onclick="copyShareLink('https://snapx.app/reel/${r.id}')" class="flex flex-col items-center gap-0.5 leading-none">
+              <i class="fa-regular fa-paper-plane text-[21px]"></i>
+              <span class="text-[10px] font-semibold">${fmt(r.shares || 0)}</span>
+            </button>
+            <button id="reel-save-btn-${r.id}" onclick="event.stopPropagation();toggleSave('reel', '${r.id}')" class="flex flex-col items-center gap-0.5 leading-none">
+              <i class="${saved ? 'fa-solid' : 'fa-regular'} fa-bookmark text-[21px]"></i>
+              <span class="text-[10px] font-semibold">${saved ? 'Saved' : fmt((r.savedBy || []).length)}</span>
+            </button>
+            <button onclick="openReelOptionsSheet('${r.id}')" class="flex flex-col items-center justify-center w-8 h-6 leading-none">
+              <i class="fa-solid fa-ellipsis text-[19px]"></i>
+            </button>
+          </div>
+
+          <!-- Instagram-Style Bottom Left Creator Info + Follow Button -->
+          <div class="relative z-20 px-3.5 pb-[64px] pr-14 text-white reel-text-shadow">
+            <div class="flex items-center gap-2.5 mb-2">
+              <button onclick="openCreatorProfile('${r.handle}')" class="flex items-center gap-2 text-left">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br ${acc.avatarGrad} border border-white/50 overflow-hidden shrink-0">${avatarHtml(acc.avatarUrl, acc.initials)}</div>
+                <div>
+                  <p class="text-[14px] font-bold leading-tight">${escapeHtml(r.handle)}</p>
+                  <p class="text-[11px] text-white/80 leading-tight">${escapeHtml(r.subtitle || acc.name)}</p>
+                </div>
+              </button>
+              ${!isSelf ? `<button data-follow-handle="${r.handle}" onclick="event.stopPropagation();toggleFollowHandle('${r.handle}')" class="px-3 py-1 rounded-lg text-[12px] font-bold border ${isFollowing ? 'border-white/50 bg-black/35 text-white' : 'border-white text-white bg-black/25'}">${isFollowing ? 'Following' : 'Follow'}</button>` : ''}
+            </div>
+            <p class="text-[13px] leading-snug line-clamp-2">${escapeHtml(r.caption)}</p>
+          </div>
+        </div>`;
+      }).join('');
+
+      if (ui.reelObserver) ui.reelObserver.disconnect();
+      ui.reelObserver = new IntersectionObserver((entries) => {
+        if (ui.activeTab !== 'reels') return;
+        entries.forEach(en => {
+          const v = en.target.querySelector('video');
+          if (!v) return;
+          if (en.isIntersecting && en.intersectionRatio >= 0.65) {
+            v.muted = ui.isMuted;
+            v.play().catch(() => {});
+          } else {
+            v.pause();
+            v.currentTime = 0;
+          }
+        });
+      }, { root: container, threshold: [0.65] });
+
+      container.querySelectorAll('.reel-item').forEach(el => ui.reelObserver.observe(el));
+    }
+    function toggleMute() {
+      ui.isMuted = !ui.isMuted;
+      document.getElementById('reelMuteIcon').className = ui.isMuted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
+      document.querySelectorAll('#reelsContainer video').forEach(v => v.muted = ui.isMuted);
+      showToast(ui.isMuted ? 'Muted' : 'Sound on');
+    }
+    function toggleReelLike(id) {
+      const r = data.reels.find(x => x.id === id); if (!r) return;
+      const myNoAt = myHandleNoAt();
+      r.likes = r.likes || [];
+      const i = r.likes.indexOf(myNoAt);
+      if (i > -1) r.likes.splice(i, 1); else r.likes.push(myNoAt);
+      saveData();
+      const liked = r.likes.includes(myNoAt);
+      const btn = document.getElementById(`reel-like-btn-${id}`);
+      if (btn) {
+        btn.innerHTML = `<i class="${liked ? 'fa-solid text-pink-500' : 'fa-regular'} fa-heart text-[24px]"></i><span class="text-[11px] font-semibold">${fmt(r.likes.length)}</span>`;
+      }
+    }
+    function repostReel(id) {
+      const r = data.reels.find(x => x.id === id); if (!r) return;
+      r.reposts = (r.reposts || 0) + 1;
+      saveData();
+      const btn = document.getElementById(`reel-repost-btn-${id}`);
+      if (btn) {
+        btn.innerHTML = `<i class="fa-solid fa-repeat text-[20px]"></i><span class="text-[10px] font-semibold">${fmt(r.reposts || 0)}</span>`;
+      }
+      showToast('Reposted!');
+    }
+    function toggleSave(kind, id) {
+      const item = (kind === 'reel' ? data.reels : data.posts).find(x => x.id === id); if (!item) return;
+      const myNoAt = myHandleNoAt();
+      item.savedBy = item.savedBy || [];
+      const i = item.savedBy.indexOf(myNoAt);
+      if (i > -1) item.savedBy.splice(i, 1); else item.savedBy.push(myNoAt);
+      saveData();
+      const saved = item.savedBy.includes(myNoAt);
+      if (kind === 'reel') {
+        const btn = document.getElementById(`reel-save-btn-${id}`);
+        if (btn) {
+          btn.innerHTML = `<i class="${saved ? 'fa-solid' : 'fa-regular'} fa-bookmark text-[21px]"></i><span class="text-[10px] font-semibold">${saved ? 'Saved' : fmt(item.savedBy.length)}</span>`;
+        }
+      } else {
+        const btn = document.getElementById(`post-save-btn-${id}`);
+        if (btn) {
+          btn.className = `flex items-center gap-1 text-xl ${saved ? 'text-white' : 'text-zinc-200'}`;
+          btn.title = saved ? 'Saved' : 'Save';
+          btn.innerHTML = `<i class="${saved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i><span class="text-[11px] font-semibold text-zinc-400">${saved ? 'Saved' : 'Save'}</span>`;
+        }
+      }
+      if (ui.activeTab === 'profile' && ui.profileTab === 'saved') renderProfile();
+      showToast(saved ? 'Saved!' : 'Removed from Saved');
+    }
+
+    // FOLLOW / UNFOLLOW
+    function toggleFollowHandle(handleNoAt) {
+      const user = me(); if (!user) return;
+      const target = accounts.find(a => a.handle.replace('@', '').toLowerCase() === handleNoAt.toLowerCase());
+      user.following = user.following || [];
+      const idx = user.following.indexOf(handleNoAt);
+      if (idx > -1) {
+        user.following.splice(idx, 1);
+        if (target) target.followers = (target.followers || []).filter(x => x !== myHandleNoAt());
+        showToast(`Unfollowed @${handleNoAt}`);
+      } else {
+        user.following.push(handleNoAt);
+        if (target) { target.followers = target.followers || []; if (!target.followers.includes(myHandleNoAt())) target.followers.push(myHandleNoAt()); }
+        showToast(`Following @${handleNoAt}`);
+      }
+      saveAccounts();
+      if (ui.activeTab === 'reels') {
+        const nowFollowing = (user.following || []).includes(handleNoAt);
+        document.querySelectorAll(`[data-follow-handle="${handleNoAt}"]`).forEach(btn => {
+          btn.textContent = nowFollowing ? 'Following' : 'Follow';
+          btn.className = `px-3 py-1 rounded-lg text-[12px] font-bold border ${nowFollowing ? 'border-white/50 bg-black/35 text-white' : 'border-white text-white bg-black/25'}`;
+        });
+      }
+      if (ui.activeTab === 'search') renderSearch();
+      if (ui.activeCreatorHandle === handleNoAt) openCreatorProfile(handleNoAt);
+      renderProfile();
+    }
+
+    // SEARCH PAGE (USERS + EXPLORE)
+    function setSearchTab(t) {
+      ui.searchTab = t;
+      document.getElementById('searchTabAccounts').className = t === 'accounts' ? 'px-3.5 py-1.5 rounded-full bg-white text-black' : 'px-3.5 py-1.5 rounded-full bg-zinc-900 text-zinc-300';
+      document.getElementById('searchTabExplore').className = t === 'explore' ? 'px-3.5 py-1.5 rounded-full bg-white text-black' : 'px-3.5 py-1.5 rounded-full bg-zinc-900 text-zinc-300';
+      renderSearch();
+    }
+    function renderSearch() {
+      const q = (document.getElementById('globalSearchInput').value || '').trim().toLowerCase().replace('@', '');
+      const box = document.getElementById('searchResultsContainer');
+      const user = me(); if (!user) return;
+
+      if (ui.searchTab === 'accounts') {
+        const matches = accounts.filter(a => a.id !== user.id && (!q || a.name.toLowerCase().includes(q) || a.handle.toLowerCase().includes(q)));
+        if (!matches.length) { box.innerHTML = `<p class="text-xs text-zinc-500 text-center py-10">No users found for "${escapeHtml(q)}"</p>`; return; }
+        box.innerHTML = matches.map(a => {
+          const h = a.handle.replace('@', '');
+          const isFollowing = (user.following || []).includes(h);
+          return `<div class="flex items-center justify-between py-2.5 px-1">
+            <button onclick="openCreatorProfile('${h}')" class="flex items-center gap-3 text-left flex-1 min-w-0">
+              <div class="w-12 h-12 rounded-full bg-gradient-to-br ${a.avatarGrad} overflow-hidden shrink-0">${avatarHtml(a.avatarUrl, a.initials)}</div>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-white truncate">${escapeHtml(h)}</p>
+                <p class="text-xs text-zinc-400 truncate">${escapeHtml(a.name)} • ${(a.followers || []).length} followers</p>
+              </div>
+            </button>
+            <button onclick="toggleFollowHandle('${h}')" class="px-4 py-1.5 rounded-lg text-xs font-bold ${isFollowing ? 'bg-zinc-900 border border-zinc-700 text-white' : 'bg-blue-500 text-white'}">${isFollowing ? 'Following' : 'Follow'}</button>
+          </div>`;
+        }).join('');
+      } else {
+        const items = [
+          ...data.reels.filter(r => !q || r.caption.toLowerCase().includes(q) || r.handle.toLowerCase().includes(q)).map(r => ({ kind: 'reel', handle: r.handle, thumb: r.videoUrl, isVideo: true })),
+          ...data.posts.filter(p => !q || p.caption.toLowerCase().includes(q) || p.handle.toLowerCase().includes(q)).map(p => ({ kind: 'post', handle: p.handle, thumb: p.mediaUrl, isVideo: p.mediaType?.startsWith('video/') })),
+        ];
+        box.innerHTML = `<div class="grid grid-cols-3 gap-0.5">${items.map(it => `
+          <button onclick="${it.kind === 'reel' ? `switchTab('reels')` : `openCreatorProfile('${it.handle}')`}" class="aspect-square bg-zinc-900 relative overflow-hidden">
+            ${it.isVideo ? `<video src="${it.thumb}" muted class="w-full h-full object-cover"></video><span class="absolute top-1.5 right-1.5 text-white text-xs"><i class="fa-solid fa-clapperboard"></i></span>` : `<img src="${it.thumb}" class="w-full h-full object-cover"/>`}
+          </button>`).join('')}</div>`;
+      }
+    }
+
+    // CREATOR PROFILE OVERLAY
+    function openCreatorProfile(handleNoAt) {
+      if (handleNoAt === myHandleNoAt()) { switchTab('profile'); return; }
+      ui.activeCreatorHandle = handleNoAt;
+      pauseAllVideos();
+      const acc = getAccountByHandle(handleNoAt);
+      const user = me();
+      const isFollowing = (user.following || []).includes(handleNoAt);
+      document.getElementById('crHandleHeader').textContent = '@' + handleNoAt;
+      applyAvatar(document.getElementById('crAvatar'), 'w-20 h-20 rounded-full text-2xl border-2 border-black', acc.avatarUrl, acc.avatarGrad, acc.initials);
+      document.getElementById('crName').textContent = acc.name;
+      document.getElementById('crBio').textContent = acc.bio;
+      const crPosts = data.posts.filter(p => p.handle === handleNoAt);
+      const crReels = data.reels.filter(r => r.handle === handleNoAt);
+      document.getElementById('crPostsCount').textContent = crPosts.length + crReels.length;
+      document.getElementById('crFollowersCount').textContent = (acc.followers || []).length;
+      document.getElementById('crFollowingCount').textContent = (acc.following || []).length;
+      const fb = document.getElementById('crFollowBtn');
+      fb.textContent = isFollowing ? 'Following' : 'Follow';
+      fb.className = isFollowing ? 'flex-1 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-white' : 'flex-1 py-2 rounded-xl bg-blue-500 text-xs font-bold text-white';
+      renderCreatorGrid(crPosts, crReels);
+      document.getElementById('creatorProfileOverlay').classList.remove('hidden');
+      document.getElementById('creatorProfileOverlay').classList.add('flex');
+    }
+    function switchCreatorTab(t) {
+      ui.creatorTab = t;
+      document.getElementById('crtab-posts').className = t === 'posts' ? 'py-2.5 text-center border-b-2 border-white text-white text-sm' : 'py-2.5 text-center border-b-2 border-transparent text-zinc-500 text-sm';
+      document.getElementById('crtab-reels').className = t === 'reels' ? 'py-2.5 text-center border-b-2 border-white text-white text-sm' : 'py-2.5 text-center border-b-2 border-transparent text-zinc-500 text-sm';
+      const crPosts = data.posts.filter(p => p.handle === ui.activeCreatorHandle);
+      const crReels = data.reels.filter(r => r.handle === ui.activeCreatorHandle);
+      renderCreatorGrid(crPosts, crReels);
+    }
+    function renderCreatorGrid(crPosts, crReels) {
+      const list = ui.creatorTab === 'reels' ? crReels : crPosts;
+      document.getElementById('crGrid').innerHTML = list.length ? list.map(it => `
+        <button onclick="${ui.creatorTab === 'reels' ? `switchTab('reels')` : ''}" class="aspect-square bg-zinc-900 overflow-hidden relative">
+          ${it.videoUrl ? `<video src="${it.videoUrl}" muted class="w-full h-full object-cover"></video>` : `<img src="${it.mediaUrl}" class="w-full h-full object-cover"/>`}
+        </button>`).join('') : `<p class="col-span-3 py-10 text-center text-xs text-zinc-500">No items yet.</p>`;
+    }
+    function closeCreatorProfile() {
+      ui.activeCreatorHandle = null;
+      const ov = document.getElementById('creatorProfileOverlay');
+      ov.classList.add('hidden'); ov.classList.remove('flex');
+      syncReelPlayback();
+    }
+    function messageCreator() {
+      const h = ui.activeCreatorHandle;
+      closeCreatorProfile();
+      switchTab('messages');
+      openChatThread(h);
+    }
+
+    // MESSAGES
+    function renderChatList() {
+      const user = me(); if (!user) return;
+      document.getElementById('messagesHandleHeader').textContent = user.handle;
+      const q = (document.getElementById('chatSearchInput').value || '').toLowerCase();
+      const others = accounts.filter(a => a.id !== user.id && (!q || a.name.toLowerCase().includes(q) || a.handle.toLowerCase().includes(q)));
+      document.getElementById('activeUsersStrip').innerHTML = others.map(a => {
+        const h = a.handle.replace('@', '');
+        return `<button onclick="openChatThread('${h}')" class="flex flex-col items-center gap-1 shrink-0 w-14"><div class="w-12 h-12 rounded-full bg-gradient-to-br ${a.avatarGrad} overflow-hidden">${avatarHtml(a.avatarUrl, a.initials)}</div><span class="text-[10px] text-zinc-300 truncate w-full text-center">${escapeHtml(a.name.split(' ')[0])}</span></button>`;
+      }).join('');
+      document.getElementById('conversationsContainer').innerHTML = others.map(a => {
+        const h = a.handle.replace('@', '');
+        const msgs = data.chats[h] || [];
+        const last = msgs[msgs.length - 1]?.text || 'Say hi!';
+        return `<button onclick="openChatThread('${h}')" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-zinc-900/70 text-left"><div class="w-12 h-12 rounded-full bg-gradient-to-br ${a.avatarGrad} overflow-hidden shrink-0">${avatarHtml(a.avatarUrl, a.initials)}</div><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">${escapeHtml(a.name)}</p><p class="text-xs text-zinc-400 truncate">${escapeHtml(last)}</p></div></button>`;
+      }).join('');
+    }
+    function openChatThread(h) {
+      ui.activeChatHandle = h;
+      const a = getAccountByHandle(h);
+      document.getElementById('chatListView').classList.add('hidden');
+      const tv = document.getElementById('chatThreadView'); tv.classList.remove('hidden'); tv.classList.add('flex');
+      applyAvatar(document.getElementById('threadAvatar'), 'w-9 h-9 rounded-full text-xs', a.avatarUrl, a.avatarGrad, a.initials);
+      document.getElementById('threadName').textContent = a.name;
+      renderThreadMessages();
+    }
+    function closeChatThread() { ui.activeChatHandle = null; document.getElementById('chatThreadView').classList.add('hidden'); document.getElementById('chatThreadView').classList.remove('flex'); document.getElementById('chatListView').classList.remove('hidden'); renderChatList(); }
+    function renderThreadMessages() {
+      const msgs = data.chats[ui.activeChatHandle] || [];
+      const myNoAt = myHandleNoAt();
+      const box = document.getElementById('threadMessages');
+      box.innerHTML = msgs.map(m => `<div class="flex ${m.from === myNoAt ? 'justify-end' : 'justify-start'}"><div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs ${m.from === myNoAt ? 'snap-gradient-bg text-white' : 'bg-zinc-900 text-zinc-100'}">${escapeHtml(m.text)}</div></div>`).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+    function sendChatMessage(e) {
+      e.preventDefault(); const i = document.getElementById('chatMessageInput'); const t = i.value.trim(); if (!t) return;
+      data.chats[ui.activeChatHandle] = data.chats[ui.activeChatHandle] || [];
+      data.chats[ui.activeChatHandle].push({ from: myHandleNoAt(), text: t, time: 'Now' });
+      i.value = ''; saveData(); renderThreadMessages();
+    }
+
+    // CREATE / UPLOAD (POST / REEL / 24H STORY / LIVE)
+    function openCreateSheet() { pauseAllVideos(); const o = document.getElementById('createSheetOverlay'); o.classList.remove('hidden'); o.classList.add('flex'); }
+    function closeCreateSheet(e) { if (e && e.target !== e.currentTarget) return; const o = document.getElementById('createSheetOverlay'); o.classList.add('hidden'); o.classList.remove('flex'); syncReelPlayback(); }
+
+    const IG_FILTERS = [
+      { id: 'none', name: 'Normal' },
+      { id: 'clarendon', name: 'Clarendon' },
+      { id: 'gingham', name: 'Gingham' },
+      { id: 'moon', name: 'Moon' },
+      { id: 'lark', name: 'Lark' },
+      { id: 'vintage', name: 'Vintage' },
+      { id: 'dramatic', name: 'Dramatic' },
+    ];
+    ui.uploadFilter = 'none';
+    ui.uploadSpeed = 1;
+
+    function toggleEditorPanel(panel) {
+      ['filters', 'trim', 'text', 'audio'].forEach(p => {
+        const el = document.getElementById('edPanel-' + p);
+        const btn = document.getElementById('edTab-' + p);
+        if (el) el.classList.toggle('hidden', p !== panel);
+        if (btn) btn.className = p === panel
+          ? 'flex-1 py-1.5 rounded-xl bg-white text-black flex flex-col items-center gap-0.5'
+          : 'flex-1 py-1.5 rounded-xl text-zinc-300 flex flex-col items-center gap-0.5';
+      });
+    }
+    function renderUploadFilterChips() {
+      const box = document.getElementById('uploadFilterChips');
+      if (!box) return;
+      box.innerHTML = IG_FILTERS.map(f => `
+        <button type="button" onclick="ui.uploadFilter='${f.id}';renderUploadFilterChips();applyUploadEditorStyles();"
+          class="px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0 border ${ui.uploadFilter === f.id ? 'bg-white text-black border-white' : 'bg-zinc-900 text-zinc-300 border-zinc-800'}">
+          ${f.name}
+        </button>`).join('');
+    }
+    function setUploadSpeed(spd) {
+      ui.uploadSpeed = spd;
+      document.querySelectorAll('.ed-speed').forEach(b => {
+        const active = parseFloat(b.textContent) === spd;
+        b.className = active
+          ? 'ed-speed px-2.5 py-1 rounded-lg bg-white text-black font-bold'
+          : 'ed-speed px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800';
+      });
+      const v = document.querySelector('#uploadPreviewBox video');
+      if (v) v.playbackRate = spd;
+    }
+    function applyUploadEditorStyles() {
+      const b = document.getElementById('edBright')?.value || 100;
+      const c = document.getElementById('edContrast')?.value || 100;
+      const bVal = document.getElementById('edBrightVal'); if (bVal) bVal.textContent = b;
+      const cVal = document.getElementById('edContrastVal'); if (cVal) cVal.textContent = c;
+      const media = document.querySelector('#uploadPreviewBox img, #uploadPreviewBox video');
+      if (media) {
+        media.className = `w-full h-full object-cover filter-${ui.uploadFilter || 'none'}`;
+        media.style.filter = `brightness(${b}%) contrast(${c}%)`;
+      }
+      const txt = (document.getElementById('edOverlayTextInput')?.value || '').trim();
+      let ov = document.getElementById('uploadOverlayPreview');
+      if (txt) {
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'uploadOverlayPreview';
+          ov.className = 'absolute bottom-4 inset-x-4 text-center px-3 py-1.5 rounded-xl bg-black/55 backdrop-blur text-sm font-bold text-white pointer-events-none';
+          document.getElementById('uploadPreviewBox').appendChild(ov);
+        }
+        ov.textContent = txt;
+      } else if (ov) {
+        ov.remove();
+      }
+    }
+
+    function openCreateModal(mode) {
+      closeCreateSheet(); pauseAllVideos();
+      if (mode === 'live') { openLiveModal(); return; }
+      ui.uploadMode = mode; ui.uploadUrl = null; ui.uploadType = null;
+      document.getElementById('uploadFileInput').value = '';
+      document.getElementById('uploadCaptionInput').value = '';
+      document.getElementById('uploadModalTitle').textContent = mode === 'story' ? 'New Story (24h)' : `New ${mode.toUpperCase()}`;
+      document.getElementById('uploadAudioField').classList.toggle('hidden', mode !== 'reel');
+      ui.uploadFilter = 'none'; ui.uploadSpeed = 1;
+      if (document.getElementById('edBright')) document.getElementById('edBright').value = 100;
+      if (document.getElementById('edContrast')) document.getElementById('edContrast').value = 100;
+      if (document.getElementById('edOverlayTextInput')) document.getElementById('edOverlayTextInput').value = '';
+      if (document.getElementById('uploadLocationInput')) document.getElementById('uploadLocationInput').value = '';
+      toggleEditorPanel('filters');
+      renderUploadFilterChips();
+      document.getElementById('uploadPreviewBox').innerHTML = `<p class="text-xs text-zinc-400">Select a photo or video</p>`;
+      const m = document.getElementById('uploadModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeUploadModal() { const m = document.getElementById('uploadModal'); m.classList.add('hidden'); m.classList.remove('flex'); syncReelPlayback(); }
+    function handleUploadFileSelect(e) {
+      const f = e.target.files?.[0]; if (!f) return; ui.uploadType = f.type;
+      if (f.type.startsWith('image/') && f.size < 2 * 1024 * 1024) {
+        const r = new FileReader(); r.onload = ev => { ui.uploadUrl = ev.target.result; renderUploadPreview(); }; r.readAsDataURL(f);
+      } else { ui.uploadUrl = URL.createObjectURL(f); renderUploadPreview(); }
+    }
+    function renderUploadPreview() {
+      const box = document.getElementById('uploadPreviewBox');
+      box.innerHTML = ui.uploadType?.startsWith('video/')
+        ? `<video src="${ui.uploadUrl}" controls muted playsinline class="w-full h-full object-cover"></video>`
+        : `<img src="${ui.uploadUrl}" class="w-full h-full object-cover"/>`;
+      applyUploadEditorStyles();
+      setUploadSpeed(ui.uploadSpeed || 1);
+    }
+    function publishUpload() {
+      if (!ui.uploadUrl) { showToast('Please select a photo or video'); return; }
+      const caption = document.getElementById('uploadCaptionInput').value.trim();
+      const myNoAt = myHandleNoAt();
+      if (ui.uploadMode === 'story') {
+        data.stories.unshift({ id: 's_' + Date.now(), handle: myNoAt, mediaUrl: ui.uploadUrl, mediaType: ui.uploadType, text: caption, createdAt: Date.now(), seenBy: [] });
+        showToast('Story added (auto-removes in 24h)!');
+      } else if (ui.uploadMode === 'reel') {
+        data.reels.unshift({ id: 'r_' + Date.now(), handle: myNoAt, subtitle: 'Just now', videoUrl: ui.uploadUrl, caption, audio: document.getElementById('uploadAudioInput').value || 'Original audio', likes: [], reposts: 0, shares: 0, savedBy: [], comments: [] });
+        showToast('Reel published!');
+      } else {
+        const loc = document.getElementById('uploadLocationInput')?.value.trim() || 'Snap X';
+        data.posts.unshift({ id: 'p_' + Date.now(), handle: myNoAt, location: loc, mediaUrl: ui.uploadUrl, mediaType: ui.uploadType, caption, filter: ui.uploadFilter, likes: [], savedBy: [], comments: [], createdAt: Date.now() });
+        showToast('Post published!');
+      }
+      saveData(); closeUploadModal();
+      switchTab(ui.uploadMode === 'reel' ? 'reels' : 'home');
+    }
+
+    // LIVE STREAM
+    async function openLiveModal() {
+      const user = me();
+      applyAvatar(document.getElementById('liveCenterAvatar'), 'w-24 h-24 rounded-full text-3xl', user.avatarUrl, user.avatarGrad, user.initials);
+      document.getElementById('liveHandleText').textContent = user.handle;
+      const m = document.getElementById('liveModal'); m.classList.remove('hidden'); m.classList.add('flex');
+      if (navigator.mediaDevices?.getUserMedia) {
+        try { const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); ui.liveStream = s; const v = document.getElementById('liveCameraVideo'); v.srcObject = s; v.classList.remove('hidden'); } catch {}
+      }
+    }
+    function startLiveStream() {
+      document.getElementById('liveBadge').classList.remove('hidden');
+      document.getElementById('goLiveButtonWrap').classList.add('hidden');
+      const f = document.getElementById('liveChatForm'); f.classList.remove('hidden'); f.classList.add('flex');
+      let v = 14; document.getElementById('liveViewerCount').textContent = v;
+      ui.liveInterval = setInterval(() => { v += 2; document.getElementById('liveViewerCount').textContent = v; }, 2500);
+    }
+    function sendLiveComment(e) {
+      e.preventDefault(); const i = document.getElementById('liveCommentInput'); const t = i.value.trim(); if (!t) return;
+      const d = document.createElement('div'); d.className = 'bg-black/50 px-3 py-1 rounded-xl text-xs w-fit'; d.textContent = `${me().handle}: ${t}`;
+      document.getElementById('liveChatFeed').appendChild(d); i.value = '';
+    }
+    function closeLiveModal() {
+      clearInterval(ui.liveInterval);
+      ui.liveStream?.getTracks().forEach(t => t.stop()); ui.liveStream = null;
+      document.getElementById('liveCameraVideo').classList.add('hidden');
+      const m = document.getElementById('liveModal'); m.classList.add('hidden'); m.classList.remove('flex');
+      syncReelPlayback();
+    }
+
+    // PROFILE & EDIT
+    function renderProfile() {
+      const u = me(); if (!u) return;
+      const myNoAt = myHandleNoAt();
+      document.getElementById('profileHandleHeader').textContent = u.handle;
+      document.getElementById('profileName').textContent = u.name;
+      document.getElementById('profileBio').innerHTML = escapeHtml(u.bio).replace(/\n/g, '<br/>');
+      const myPosts = data.posts.filter(p => p.handle === myNoAt);
+      const myReels = data.reels.filter(r => r.handle === myNoAt);
+      document.getElementById('profilePostsCount').textContent = myPosts.length + myReels.length;
+      document.getElementById('profileFollowersCount').textContent = (u.followers || []).length;
+      document.getElementById('profileFollowingCount').textContent = (u.following || []).length;
+      applyAvatar(document.getElementById('profileAvatar'), 'w-20 h-20 rounded-full text-2xl border-2 border-black', u.avatarUrl, u.avatarGrad, u.initials);
+      applyAvatar(document.getElementById('navProfileRing'), 'w-7 h-7 rounded-full text-[10px]', u.avatarUrl, u.avatarGrad, u.initials);
+
+      let list = myPosts;
+      if (ui.profileTab === 'reels') list = myReels;
+      if (ui.profileTab === 'saved') list = [...data.posts.filter(p => (p.savedBy || []).includes(myNoAt)), ...data.reels.filter(r => (r.savedBy || []).includes(myNoAt))];
+      document.getElementById('profileGrid').innerHTML = list.length ? list.map(it => {
+        const isReel = Boolean(it.videoUrl);
+        const kind = isReel ? 'reel' : 'post';
+        const canManage = it.handle === myNoAt;
+        const isVid = Boolean(it.videoUrl || it.mediaType?.startsWith('video/'));
+        return `<button type="button" onclick="openMediaViewer('${kind}', '${it.id}')" class="aspect-square bg-zinc-900 overflow-hidden relative block w-full">
+          ${isVid ? `<video src="${it.videoUrl || it.mediaUrl}" muted class="w-full h-full object-cover"></video>` : `<img src="${it.mediaUrl}" class="w-full h-full object-cover"/>`}
+          ${isVid ? `<span class="absolute top-1.5 right-1.5 text-white text-[10px] bg-black/60 px-1.5 py-0.5 rounded"><i class="fa-solid fa-clapperboard"></i></span>` : ''}
+        </button>`;
+      }).join('') : `<p class="col-span-3 py-10 text-center text-xs text-zinc-500">Nothing here yet.</p>`;
+    }
+    function switchProfileTab(t) {
+      ui.profileTab = t;
+      ['posts', 'reels', 'saved'].forEach(x => {
+        document.getElementById(`ptab-${x}`).className = x === t ? 'py-2.5 text-center border-b-2 border-white text-white text-sm' : 'py-2.5 text-center border-b-2 border-transparent text-zinc-500 text-sm';
+      });
+      renderProfile();
+    }
+    function openEditProfileModal() {
+      pauseAllVideos();
+      const u = me();
+      ui.pendingAvatarUrl = u.avatarUrl; ui.pendingAvatarGrad = u.avatarGrad;
+      document.getElementById('editNameInput').value = u.name;
+      document.getElementById('editHandleInput').value = u.handle;
+      document.getElementById('editBioInput').value = u.bio;
+      applyAvatar(document.getElementById('editAvatarPreview'), 'w-20 h-20 rounded-full text-2xl border-2 border-zinc-950', ui.pendingAvatarUrl, ui.pendingAvatarGrad, u.initials);
+      document.getElementById('avatarPresetPicker').innerHTML = AVATAR_PRESETS.map(g => `<button type="button" onclick="ui.pendingAvatarUrl=null;ui.pendingAvatarGrad='${g}';applyAvatar(document.getElementById('editAvatarPreview'),'w-20 h-20 rounded-full text-2xl border-2 border-zinc-950',null,'${g}',me().initials);" class="w-7 h-7 rounded-full bg-gradient-to-br ${g}"></button>`).join('');
+      const m = document.getElementById('editProfileModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeEditProfileModal(e) { if (e && e.target !== e.currentTarget) return; const m = document.getElementById('editProfileModal'); m.classList.add('hidden'); m.classList.remove('flex'); syncReelPlayback(); }
+    function handleProfilePhotoUpload(e) {
+      const f = e.target.files?.[0]; if (!f) return;
+      const r = new FileReader(); r.onload = ev => { ui.pendingAvatarUrl = ev.target.result; applyAvatar(document.getElementById('editAvatarPreview'), 'w-20 h-20 rounded-full text-2xl border-2 border-zinc-950', ui.pendingAvatarUrl, ui.pendingAvatarGrad, me().initials); }; r.readAsDataURL(f);
+    }
+    function removeProfilePhoto() { ui.pendingAvatarUrl = null; applyAvatar(document.getElementById('editAvatarPreview'), 'w-20 h-20 rounded-full text-2xl border-2 border-zinc-950', null, ui.pendingAvatarGrad, me().initials); }
+    function saveProfileEdits() {
+      const u = me();
+      u.name = document.getElementById('editNameInput').value.trim() || u.name;
+      const h = document.getElementById('editHandleInput').value.trim() || u.handle;
+      u.handle = h.startsWith('@') ? h : '@' + h;
+      u.bio = document.getElementById('editBioInput').value.trim();
+      u.avatarUrl = ui.pendingAvatarUrl; u.avatarGrad = ui.pendingAvatarGrad;
+      saveAccounts(); closeEditProfileModal(); renderAll(); showToast('Profile updated!');
+    }
+
+    // COMMENTS, NOTIFICATIONS, SETTINGS
+    function openComments(kind, id) {
+      ui.activeCommentTarget = { kind, id };
+      ui.replyToCommentId = null;
+      const u = me();
+      if (u) applyAvatar(document.getElementById('commentMyAvatar'), 'w-8 h-8 rounded-full text-[11px]', u.avatarUrl, u.avatarGrad, u.initials);
+      clearReplyTarget();
+      renderCommentsList();
+      const m = document.getElementById('commentsModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeCommentsModal(e) { if (e && e.target !== e.currentTarget) return; ui.replyToCommentId = null; const m = document.getElementById('commentsModal'); m.classList.add('hidden'); m.classList.remove('flex'); syncReelPlayback(); }
+    function insertCommentEmoji(emo) {
+      const inp = document.getElementById('commentInput');
+      inp.value = (inp.value || '') + emo;
+      inp.focus();
+    }
+    function setReplyTarget(commentId, user) {
+      ui.replyToCommentId = commentId;
+      document.getElementById('replyingToUser').textContent = '@' + user;
+      const bar = document.getElementById('replyingToBar');
+      bar.classList.remove('hidden'); bar.classList.add('flex');
+      document.getElementById('commentInput').focus();
+    }
+    function clearReplyTarget() {
+      ui.replyToCommentId = null;
+      const bar = document.getElementById('replyingToBar');
+      bar.classList.add('hidden'); bar.classList.remove('flex');
+    }
+    function toggleCommentLike(commentId) {
+      const { kind, id } = ui.activeCommentTarget || {};
+      const item = (kind === 'reel' ? data.reels : data.posts).find(x => x.id === id);
+      if (!item || !item.comments) return;
+      const c = item.comments.find(x => (x.id || x.user + x.text) === commentId);
+      if (!c) return;
+      const myNoAt = myHandleNoAt();
+      c.likes = c.likes || [];
+      const i = c.likes.indexOf(myNoAt);
+      if (i > -1) c.likes.splice(i, 1); else c.likes.push(myNoAt);
+      saveData(); renderCommentsList();
+    }
+    function renderCommentsList() {
+      const { kind, id } = ui.activeCommentTarget || {};
+      const item = (kind === 'reel' ? data.reels : data.posts).find(x => x.id === id);
+      const comments = item?.comments || [];
+      const myNoAt = myHandleNoAt();
+      const badge = document.getElementById('commentsCountBadge');
+      if (badge) badge.textContent = comments.length ? `(${comments.length})` : '';
+
+      const box = document.getElementById('commentsList');
+      if (!comments.length) {
+        box.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-zinc-500 py-10"><i class="fa-regular fa-comment-dots text-3xl mb-2 opacity-60"></i><p class="text-xs">No comments yet. Start the conversation!</p></div>`;
+        return;
+      }
+      box.innerHTML = comments.map((c, idx) => {
+        const cid = c.id || `c_${idx}`;
+        c.id = cid;
+        const acc = getAccountByHandle(c.user);
+        const liked = (c.likes || []).includes(myNoAt);
+        const replies = c.replies || [];
+        return `
+          <div class="flex items-start gap-2.5">
+            <button onclick="closeCommentsModal();openCreatorProfile('${c.user}')" class="w-8 h-8 rounded-full bg-gradient-to-br ${acc.avatarGrad} overflow-hidden shrink-0 mt-0.5">${avatarHtml(acc.avatarUrl, acc.initials)}</button>
+            <div class="flex-1 min-w-0">
+              <div class="text-xs leading-snug">
+                <button onclick="closeCommentsModal();openCreatorProfile('${c.user}')" class="font-bold text-white mr-1.5">${escapeHtml(c.user)}</button>
+                <span class="text-zinc-200 break-words">${escapeHtml(c.text)}</span>
+              </div>
+              <div class="flex items-center gap-3 mt-1 text-[11px] text-zinc-500">
+                <span>${escapeHtml(c.time || 'just now')}</span>
+                ${(c.likes || []).length ? `<span class="font-semibold text-zinc-400">${(c.likes || []).length} likes</span>` : ''}
+                <button type="button" onclick="setReplyTarget('${cid}', '${c.user}')" class="font-semibold hover:text-zinc-300">Reply</button>
+              </div>
+              ${replies.length ? `<div class="mt-2 pl-3 border-l border-zinc-800 space-y-2">${replies.map(rp => `<div class="text-[11px]"><strong class="text-white mr-1">${escapeHtml(rp.user)}</strong><span class="text-zinc-300">${escapeHtml(rp.text)}</span></div>`).join('')}</div>` : ''}
+            </div>
+            <button type="button" onclick="toggleCommentLike('${cid}')" class="p-1 text-xs ${liked ? 'text-pink-500' : 'text-zinc-500 hover:text-zinc-300'}"><i class="${liked ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button>
+          </div>`;
+      }).join('');
+    }
+    function submitComment(e) {
+      e.preventDefault(); const i = document.getElementById('commentInput'); const t = i.value.trim(); if (!t) return;
+      const { kind, id } = ui.activeCommentTarget;
+      const item = (kind === 'reel' ? data.reels : data.posts).find(x => x.id === id);
+      item.comments = item.comments || [];
+      if (ui.replyToCommentId) {
+        const parent = item.comments.find(c => c.id === ui.replyToCommentId);
+        if (parent) {
+          parent.replies = parent.replies || [];
+          parent.replies.push({ user: myHandleNoAt(), text: t, time: 'now' });
+        }
+        clearReplyTarget();
+      } else {
+        item.comments.push({ id: 'c_' + Date.now(), user: myHandleNoAt(), text: t, time: 'now', likes: [], replies: [] });
+      }
+      i.value = ''; saveData(); renderCommentsList(); renderFeed();
+      if (kind === 'reel') {
+        const cb = document.getElementById(`reel-comment-count-${id}`);
+        if (cb) cb.textContent = (item.comments || []).length;
+      }
+      const box = document.getElementById('commentsList');
+      box.scrollTop = box.scrollHeight;
+    }
+    function openNotifications() {
+      pauseAllVideos();
+      document.getElementById('notificationsList').innerHTML = data.notifications.map(n => `<div class="text-xs p-2.5 rounded-xl bg-zinc-900"><b>${escapeHtml(n.user)}</b> ${escapeHtml(n.text)} <span class="text-zinc-500">${escapeHtml(n.time)}</span></div>`).join('');
+      const m = document.getElementById('notificationsModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeNotificationsModal(e) { if (e && e.target !== e.currentTarget) return; const m = document.getElementById('notificationsModal'); m.classList.add('hidden'); m.classList.remove('flex'); syncReelPlayback(); }
+    function markNotificationsRead() { data.notifications.forEach(n => n.read = true); saveData(); updateBadges(); closeNotificationsModal(); }
+    function updateBadges() { document.getElementById('notifDot').classList.toggle('hidden', data.notifications.every(n => n.read)); }
+    function openSettingsModal() { pauseAllVideos(); const m = document.getElementById('settingsModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeSettingsModal(e) { if (e && e.target !== e.currentTarget) return; const m = document.getElementById('settingsModal'); m.classList.add('hidden'); m.classList.remove('flex'); syncReelPlayback(); }
+
+    // INSTAGRAM-STYLE 3-DOT REEL OPTIONS SHEET
+    function openReelOptionsSheet(reelId = null) {
+      const targetId = reelId || ui.activeReelId || data.reels[0]?.id;
+      const reel = data.reels.find(r => r.id === targetId);
+      if (!reel) { showToast('No reel selected'); return; }
+      ui.activeReelId = reel.id;
+
+      const myNoAt = myHandleNoAt();
+      const isOwner = reel.handle === myNoAt;
+      const isSaved = (reel.savedBy || []).includes(myNoAt);
+      const user = me();
+      const isFollowing = (user?.following || []).includes(reel.handle);
+
+      const row = (icon, label, onClick, danger = false, badge = '') => `
+        <button type="button" onclick="${onClick}" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl ${danger ? 'bg-red-500/15 border border-red-500/35 hover:bg-red-500/25' : 'bg-zinc-900/90 hover:bg-zinc-800'} text-left transition">
+          <span class="flex items-center gap-3 text-xs font-semibold ${danger ? 'text-red-400' : 'text-white'}">
+            <i class="fa-solid ${icon} w-4 text-center ${danger ? 'text-red-400' : 'text-zinc-300'}"></i>
+            ${label}
+          </span>
+          ${badge ? `<span class="text-[10px] ${danger ? 'text-red-300' : 'text-purple-300'} font-semibold">${badge}</span>` : ''}
+        </button>`;
+
+      let html = '';
+      if (isOwner) {
+        html += row('fa-trash-can', 'Delete Reel', `closeReelOptionsSheet();quickDeleteMedia('reel','${reel.id}')`, true, 'Delete');
+        html += row('fa-pen-to-square', 'Edit Reel (Caption & Audio)', `closeReelOptionsSheet();openEditMediaModal('reel','${reel.id}')`, false, 'Owner');
+        html += row('fa-rotate', 'Change / Replace Video File', `closeReelOptionsSheet();openEditMediaModal('reel','${reel.id}');setTimeout(()=>document.getElementById('editMediaFileInput')?.click(),120)`, false, 'Swap');
+        html += row('fa-chart-simple', 'View Insights', `closeReelOptionsSheet();showToast('${(reel.likes||[]).length} likes • ${(reel.comments||[]).length} comments • ${fmt(reel.shares||0)} shares')`);
+        html += row('fa-comment-dots', 'Open Comments', `closeReelOptionsSheet();openComments('reel','${reel.id}')`);
+        html += row('fa-link', 'Copy Link', `closeReelOptionsSheet();copyShareLink('https://snapx.app/reel/${reel.id}')`);
+      } else {
+        html += row(isSaved ? 'fa-bookmark' : 'fa-regular fa-bookmark', isSaved ? 'Remove from Saved' : 'Save Reel', `closeReelOptionsSheet();toggleSave('reel','${reel.id}')`);
+        html += row('fa-link', 'Copy Link', `closeReelOptionsSheet();copyShareLink('https://snapx.app/reel/${reel.id}')`);
+        html += row('fa-paper-plane', 'Send in Message', `closeReelOptionsSheet();switchTab('messages');openChatThread('${reel.handle}')`);
+        html += row('fa-user-plus', isFollowing ? 'Unfollow @' + reel.handle : 'Follow @' + reel.handle, `closeReelOptionsSheet();toggleFollowHandle('${reel.handle}')`);
+        html += row('fa-volume-high', ui.isMuted ? 'Turn Sound On' : 'Mute Reel', `closeReelOptionsSheet();toggleMute()`);
+        html += row('fa-trash-can', 'Not Interested / Hide Reel', `closeReelOptionsSheet();hideReelFromFeed('${reel.id}')`, true, 'Hide');
+        html += row('fa-circle-exclamation', 'Report Reel', `closeReelOptionsSheet();showToast('Reel reported. Thanks for feedback.')`, true);
+      }
+
+      document.getElementById('reelOptionsList').innerHTML = html;
+      const sheet = document.getElementById('reelOptionsSheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+    }
+
+    function hideReelFromFeed(id) {
+      const idx = data.reels.findIndex(r => r.id === id);
+      if (idx === -1) return;
+      data.reels.splice(idx, 1);
+      saveData();
+      renderReels();
+      syncReelPlayback();
+      showToast('Reel hidden');
+    }
+
+    function openPostOptionsSheet(postId) {
+      const post = data.posts.find(p => p.id === postId);
+      if (!post) return;
+      pauseAllVideos();
+      const myNoAt = myHandleNoAt();
+      const isOwner = post.handle === myNoAt;
+      const isSaved = (post.savedBy || []).includes(myNoAt);
+
+      const row = (icon, label, onClick, danger = false, badge = '') => `
+        <button type="button" onclick="${onClick}" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl ${danger ? 'bg-red-500/15 border border-red-500/35 hover:bg-red-500/25' : 'bg-zinc-900/90 hover:bg-zinc-800'} text-left transition">
+          <span class="flex items-center gap-3 text-xs font-semibold ${danger ? 'text-red-400' : 'text-white'}">
+            <i class="fa-solid ${icon} w-4 text-center ${danger ? 'text-red-400' : 'text-zinc-300'}"></i>
+            ${label}
+          </span>
+          ${badge ? `<span class="text-[10px] ${danger ? 'text-red-300' : 'text-purple-300'} font-semibold">${badge}</span>` : ''}
+        </button>`;
+
+      let html = '';
+      if (isOwner) {
+        html += row('fa-trash-can', 'Delete Post', `closePostOptionsSheet();quickDeleteMedia('post','${post.id}')`, true, 'Delete');
+        html += row('fa-pen-to-square', 'Edit Post', `closePostOptionsSheet();openEditMediaModal('post','${post.id}')`, false, 'Owner');
+        html += row('fa-link', 'Copy Link', `closePostOptionsSheet();copyShareLink('https://snapx.app/p/${post.id}')`);
+      } else {
+        html += row(isSaved ? 'fa-bookmark' : 'fa-regular fa-bookmark', isSaved ? 'Remove from Saved' : 'Save Post', `closePostOptionsSheet();toggleSave('post','${post.id}')`);
+        html += row('fa-link', 'Copy Link', `closePostOptionsSheet();copyShareLink('https://snapx.app/p/${post.id}')`);
+        html += row('fa-trash-can', 'Hide Post', `closePostOptionsSheet();hidePostFromFeed('${post.id}')`, true, 'Hide');
+      }
+
+      document.getElementById('postOptionsList').innerHTML = html;
+      const sheet = document.getElementById('postOptionsSheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+    }
+
+    function closePostOptionsSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const sheet = document.getElementById('postOptionsSheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+      syncReelPlayback();
+    }
+
+    function hidePostFromFeed(id) {
+      const idx = data.posts.findIndex(p => p.id === id);
+      if (idx === -1) return;
+      data.posts.splice(idx, 1);
+      saveData();
+      renderFeed();
+      showToast('Post hidden');
+    }
+    function closeReelOptionsSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const sheet = document.getElementById('reelOptionsSheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+      syncReelPlayback();
+    }
+
+    // EDIT, CHANGE (REPLACE VIDEO/PHOTO), AND DELETE USER VIDEOS / POSTS
+    function manageCurrentReel() {
+      if (!ui.activeReelId) return;
+      openEditMediaModal('reel', ui.activeReelId);
+    }
+    function openEditMediaModal(kind, id) {
+      const list = kind === 'reel' ? data.reels : data.posts;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      if (item.handle !== myHandleNoAt()) {
+        showToast('You can only edit your own uploads');
+        return;
+      }
+      pauseAllVideos();
+      ui.editTarget = {
+        kind,
+        id,
+        mediaUrl: item.videoUrl || item.mediaUrl,
+        mediaType: item.videoUrl ? 'video/mp4' : (item.mediaType || 'image/jpeg'),
+      };
+      document.getElementById('editMediaFileInput').value = '';
+      document.getElementById('editMediaFileLabel').textContent = kind === 'reel' ? 'Change / Replace Video File' : 'Change / Replace Video or Photo';
+      document.getElementById('editMediaTitle').textContent = kind === 'reel' ? 'Edit Reel Video' : 'Edit Post';
+      document.getElementById('editMediaCaptionInput').value = item.caption || '';
+      document.getElementById('editMediaAudioWrap').classList.toggle('hidden', kind !== 'reel');
+      document.getElementById('editMediaLocationWrap').classList.toggle('hidden', kind === 'reel');
+      if (kind === 'reel') document.getElementById('editMediaAudioInput').value = item.audio || '';
+      else document.getElementById('editMediaLocationInput').value = item.location || '';
+      renderEditMediaPreview();
+      const m = document.getElementById('editMediaModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeEditMediaModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      ui.editTarget = null;
+      const m = document.getElementById('editMediaModal'); m.classList.add('hidden'); m.classList.remove('flex');
+      syncReelPlayback();
+    }
+    function handleEditMediaFileChange(e) {
+      const f = e.target.files?.[0];
+      if (!f || !ui.editTarget) return;
+      ui.editTarget.mediaType = f.type;
+      if (f.type.startsWith('image/') && f.size < 2 * 1024 * 1024) {
+        const r = new FileReader();
+        r.onload = ev => { ui.editTarget.mediaUrl = ev.target.result; renderEditMediaPreview(); };
+        r.readAsDataURL(f);
+      } else {
+        ui.editTarget.mediaUrl = URL.createObjectURL(f);
+        renderEditMediaPreview();
+      }
+      showToast('New media selected — tap Save Changes');
+    }
+    function renderEditMediaPreview() {
+      const box = document.getElementById('editMediaPreviewBox');
+      if (!ui.editTarget) return;
+      const isVid = ui.editTarget.kind === 'reel' || ui.editTarget.mediaType?.startsWith('video/');
+      box.innerHTML = isVid
+        ? `<video src="${ui.editTarget.mediaUrl}" controls muted playsinline class="w-full h-full object-cover"></video>`
+        : `<img src="${ui.editTarget.mediaUrl}" class="w-full h-full object-cover"/>`;
+    }
+    function saveMediaEdits() {
+      if (!ui.editTarget) return;
+      const { kind, id, mediaUrl, mediaType } = ui.editTarget;
+      const caption = document.getElementById('editMediaCaptionInput').value.trim();
+      if (kind === 'reel') {
+        const r = data.reels.find(x => x.id === id);
+        if (!r || r.handle !== myHandleNoAt()) return;
+        r.videoUrl = mediaUrl;
+        r.caption = caption;
+        r.audio = document.getElementById('editMediaAudioInput').value.trim() || r.audio;
+        showToast('Reel updated!');
+      } else {
+        const p = data.posts.find(x => x.id === id);
+        if (!p || p.handle !== myHandleNoAt()) return;
+        p.mediaUrl = mediaUrl;
+        p.mediaType = mediaType;
+        p.caption = caption;
+        p.location = document.getElementById('editMediaLocationInput').value.trim() || p.location;
+        showToast('Post updated!');
+      }
+      saveData();
+      closeEditMediaModal();
+      renderFeed();
+      renderReels();
+      renderProfile();
+      syncReelPlayback();
+    }
+    function deleteMediaById(kind, id) {
+      const myNoAt = myHandleNoAt();
+      if (kind === 'reel') {
+        const idx = data.reels.findIndex(x => x.id === id && x.handle === myNoAt);
+        if (idx === -1) return false;
+        data.reels.splice(idx, 1);
+        showToast('Reel deleted!');
+      } else {
+        const idx = data.posts.findIndex(x => x.id === id && x.handle === myNoAt);
+        if (idx === -1) return false;
+        data.posts.splice(idx, 1);
+        showToast('Post deleted!');
+      }
+      saveData();
+      closeMediaViewer();
+      renderFeed();
+      renderReels();
+      renderProfile();
+      syncReelPlayback();
+      return true;
+    }
+    function deleteCurrentEditMedia() {
+      if (!ui.editTarget) return;
+      if (!confirm('Delete this upload permanently?')) return;
+      const { kind, id } = ui.editTarget;
+      closeEditMediaModal();
+      deleteMediaById(kind, id);
+    }
+    function quickDeleteMedia(kind, id) {
+      if (!confirm('Delete this upload permanently?')) return;
+      deleteMediaById(kind, id);
+    }
+
+    function openMediaViewer(kind, id) {
+      const item = (kind === 'reel' ? data.reels : data.posts).find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('mvHeaderTitle').textContent = kind === 'reel' ? 'Reel' : 'Post';
+      const isVid = Boolean(item.videoUrl || item.mediaType?.startsWith('video/'));
+      document.getElementById('mvBody').innerHTML = isVid
+        ? `<video src="${item.videoUrl || item.mediaUrl}" controls autoplay playsinline loop class="w-full max-h-full object-contain"></video>`
+        : `<img src="${item.mediaUrl}" class="w-full max-h-full object-contain"/>`;
+      document.getElementById('mvFooter').innerHTML = `<p><b class="mr-1.5">${escapeHtml(item.handle)}</b>${escapeHtml(item.caption || '')}</p>`;
+      document.getElementById('mvThreeDotBtn').onclick = () => {
+        if (kind === 'reel') openReelOptionsSheet(item.id);
+        else openPostOptionsSheet(item.id);
+      };
+      const m = document.getElementById('mediaViewerModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeMediaViewer() {
+      const m = document.getElementById('mediaViewerModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      document.getElementById('mvBody').innerHTML = '';
+    }
+
+    function renderAll() { renderStories(); renderFeed(); renderReels(); renderChatList(); renderSearch(); renderProfile(); updateBadges(); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const clock = document.getElementById('clockTime');
+      if (clock) { clock.textContent = new Date().toTimeString().slice(0, 5); setInterval(() => clock.textContent = new Date().toTimeString().slice(0, 5), 30000); }
+      setInterval(() => { if (me()) { pruneExpiredStories(); renderStories(); } }, 60000);
+      const activeAcc = me();
+      if (activeAcc) completeLogin(activeAcc, true);
+      else { showAuthMode('login'); document.getElementById('authScreen').classList.remove('hidden'); }
+    });
+  </script>
+</body>
+</html>
